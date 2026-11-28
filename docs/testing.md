@@ -214,6 +214,22 @@ credential, and prose is exactly where an instruction aimed at an
 agent would be hidden -- so these two checks have to run on the
 changes every other lane skips.
 
+## Dependency updates
+
+Renovate does not run from a workflow in this repository. It runs
+centrally, from `shakenfist/development`'s fleet runner, over every
+repository in the organisation, and `renovate.json` extends that
+repository's `renovate-fleet` preset, which holds the shared policy: the
+schedule, the 3-day `minimumReleaseAge`, automerge off, the pre-commit
+manager and SHA pins for third-party actions. [The Renovate
+audit](https://github.com/shakenfist/development/blob/main/docs/audits/renovate.md)
+describes the runner, its cadence and the preset. What stays in this
+repository's `renovate.json` is specific to it: a group which moves the
+gRPC packages together, and a custom manager for the kubectl pin in
+`tools/ci_deploy_test.sh`. Do not add a per-repository Renovate workflow
+back: two Renovate instances over one repository race on branch
+creation.
+
 ## Re-running CI on a pull request
 
 Comment `@shakenfist-bot please retest` to dispatch the functional
