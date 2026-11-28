@@ -1,17 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "gitAuthor": "shakenfist-bot <bot@shakenfist.com>",
-  "dependencyDashboard": true,
-  "assignees": [
-    "mikalstill"
+  "extends": [
+    "local>shakenfist/development:renovate-fleet"
   ],
-  "schedule": [
-    "after 9pm"
-  ],
-  "pre-commit": {
-    "description": "Renovate's pre-commit manager is opt-in. Without this the hook revisions in .pre-commit-config.yaml are the one dependency file nobody is watching.",
-    "enabled": true
-  },
   "packageRules": [
     {
       "description": "Group grpc packages together with widen strategy",
@@ -22,15 +13,6 @@
       ],
       "groupName": "grpc packages",
       "rangeStrategy": "widen"
-    },
-    {
-      "description": "Automatically merge minor and patch-level updates",
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "automerge": false
     }
   ],
   "customManagers": [
@@ -44,7 +26,5 @@
         "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>[^\\s]+)\\nKUBECTL_VERSION=(?<currentValue>v[0-9.]+)"
       ]
     }
-  ],
-  "minimumReleaseAge": "3 days",
-  "rollbackPrs": true
+  ]
 }
