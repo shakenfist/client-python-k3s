@@ -112,6 +112,47 @@ entries; each is skipped for the other event, which GitHub treats as
 success. Both pass when every job they depend on either succeeded or
 was skipped.
 
+## When the under-cloud runs out of room
+
+The merge tier builds real VMs, and the under-cloud it builds them on is
+shared with the whole fleet. Its peak claim is four nodes -- one control
+plane at 4096 MB and three workers at 3072 MB, counting the one
+`expand-workers` adds -- so a merge group can arrive to find no
+hypervisor with enough idle memory or disk left to place a node. Shaken
+Fist's scheduler refuses the create, and the job log says so:
+
+    ERROR: Insufficient Resources: No nodes remaining at scheduling stage sufficient_idle_memory
+
+This is not a fault in the plugin and does not implicate the change in
+the merge group.
+
+`ci_deploy_test.sh` retries a refused `create` three times, five minutes
+apart, deleting the partial cluster between attempts so each retry starts
+from nothing. A shortage which clears in minutes is ridden out without
+anyone having to look. `expand-workers` is reported but deliberately not
+retried: a refused expansion leaves the worker it was placing recorded in
+the cluster's metadata, where `remove-worker` cannot drain it out again
+because it never registered with k3s.
+
+The waits are short on purpose. This job holds an `s-cluster` runner the
+fleet also shares while it sleeps, so waiting out a long shortage makes
+the contention it is waiting on worse. At worst the retries add ten
+minutes to each of the two creates, which the step's 80 minute timeout
+absorbs.
+
+When the retries run out the script stops with exit code 75
+(`EX_TEMPFAIL`, so the cause can be told from a plugin failure without
+parsing the log) and prints
+
+    === UNDER-CLOUD CAPACITY FAILURE ===
+
+both above the failure diagnostics and as the last line of the job.
+Re-queue the pull request once the under-cloud has room; nothing in the
+pull request itself needs to change. A shortage which keeps doing this is
+a capacity problem to raise against the under-cloud rather than something
+to re-queue around, and is tracked in
+[#191](https://github.com/shakenfist/client-python-k3s/issues/191).
+
 ## Merging and releasing
 
 Pull requests merge to `develop` through the merge queue, not with the
