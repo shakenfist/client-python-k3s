@@ -54,10 +54,116 @@ WORKER_DISK=40
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 KUBECTL_VERSION=v1.37.3
 VENV=/tmp/venv-k3s-ci
+# How an under-cloud capacity refusal is handled. The under-cloud is shared
+# with the whole fleet, this tier's peak claim is four nodes, and a merge
+# group which loses the race for a hypervisor with enough idle memory has
+# found nothing wrong with the plugin under test. Three attempts five
+# minutes apart rides out a shortage which clears in minutes.
+#
+# A longer wait is deliberately not offered. This job holds an s-cluster
+# runner the fleet also shares while it sleeps, so waiting out a long
+# shortage makes the contention it is waiting on worse; a shortage which
+# outlasts the wait is a capacity problem to report rather than to sit on.
+# See shakenfist/client-python-k3s#191.
+CAPACITY_ATTEMPTS=3
+CAPACITY_RETRY_WAIT=300
+# The scheduler's refusal, as sf-client prints it: "Insufficient Resources:
+# No nodes remaining at scheduling stage sufficient_idle_memory". Matched on
+# the prefix, which is stage independent, so the disk stage
+# (sufficient_idle_disk, which failed run 45943905826) is caught too.
+CAPACITY_REFUSAL='Insufficient Resources: No nodes remaining at scheduling stage'
+# sysexits.h EX_TEMPFAIL. A distinct exit code so a reader of the job log --
+# or anything built on it later -- can tell "the under-cloud was full" from
+# "the plugin is broken" without parsing the log.
+CAPACITY_EXIT=75
 
 status() {
     echo
     echo "=== $1 ==="
+}
+
+capacity_refused() {
+    # Whether $1, a file holding a captured command's output, is the
+    # under-cloud scheduler declining to place a node for want of capacity.
+    grep -qF "${CAPACITY_REFUSAL}" "$1"
+}
+
+capacity_give_up() {
+    # The verdict triage reads, in one unmistakable block, so that a
+    # capacity failure costs a glance at the log rather than a dive through
+    # it. $1 says which call ran out of attempts.
+    echo
+    echo '=== UNDER-CLOUD CAPACITY FAILURE ==='
+    echo "$1"
+    echo
+    echo 'The under-cloud had no hypervisor with enough idle memory or disk'
+    echo 'left to place a node. Nothing here implicates the plugin under test'
+    echo 'or the change in the merge group: re-queue once the under-cloud has'
+    echo 'room. See shakenfist/client-python-k3s#191.'
+    exit "${CAPACITY_EXIT}"
+}
+
+create_cluster() {
+    # Run a k3s create, retrying it if the under-cloud refuses to place a
+    # node. $1 is the cluster's name and the rest is the create to run.
+    #
+    # Only create is retried. A refused expand-workers leaves the worker it
+    # was placing recorded in the cluster's metadata, where remove_worker()
+    # cannot drain it out again because it never registered with k3s, so
+    # that call is reported rather than retried (see expand_workers()). A
+    # refused create is cleaned up with the delete this script already
+    # exercises against partial state above, which frees the name, the nodes
+    # the attempt did place, and the node network it made.
+    local name=$1
+    shift
+    local log attempt rc
+    log=$(mktemp)
+    for attempt in $(seq "${CAPACITY_ATTEMPTS}"); do
+        rc=0
+        # Captured as well as echoed: the refusal has to be matched on, and
+        # the job log still needs to show the create's own output.
+        "$@" 2>&1 | tee "${log}" || rc=$?
+        if [ "${rc}" -eq 0 ]; then
+            rm -f "${log}"
+            return 0
+        fi
+        if ! capacity_refused "${log}"; then
+            # Any other failure is the plugin's to answer for, and is left
+            # to the caller and the EXIT trap exactly as before.
+            rm -f "${log}"
+            return "${rc}"
+        fi
+        echo
+        echo "Attempt ${attempt} of ${CAPACITY_ATTEMPTS} to create ${name} was refused for want of"
+        echo 'under-cloud capacity.'
+        if [ "${attempt}" -eq "${CAPACITY_ATTEMPTS}" ]; then
+            rm -f "${log}"
+            capacity_give_up \
+                "All ${CAPACITY_ATTEMPTS} attempts to create ${name} were refused, ${CAPACITY_RETRY_WAIT}s apart."
+        fi
+        # Best effort: a delete which cannot clean up is reported by the
+        # create which follows it rather than hidden here.
+        sf-client k3s delete "${name}" || true
+        echo "Waiting ${CAPACITY_RETRY_WAIT}s for capacity, then retrying."
+        sleep "${CAPACITY_RETRY_WAIT}"
+    done
+}
+
+expand_workers() {
+    # expand-workers, with a capacity refusal named as one. Not retried,
+    # for the reason create_cluster() gives; this only buys the verdict,
+    # which is the difference between a glance and a log dive.
+    local log rc
+    log=$(mktemp)
+    rc=0
+    "$@" 2>&1 | tee "${log}" || rc=$?
+    if [ "${rc}" -ne 0 ] && capacity_refused "${log}"; then
+        rm -f "${log}"
+        capacity_give_up \
+            'expand-workers was refused: the under-cloud could not place the new worker.'
+    fi
+    rm -f "${log}"
+    return "${rc}"
 }
 
 dump_state() {
@@ -68,6 +174,16 @@ dump_state() {
     # who can see the repository.
     status 'Failure diagnostics'
     sf-client instance list || true
+    # The kubectl half only once there is an API server to ask. A create
+    # which failed before the control plane came up leaves no usable
+    # kubeconfig, and these calls then bury the real error under fifty
+    # lines of "The connection to the server localhost:8080 was refused" --
+    # which is how a one line scheduler refusal in run 48955505795 came to
+    # need a log dive to find.
+    if ! kubectl --request-timeout=10s get --raw /readyz > /dev/null 2>&1; then
+        echo 'No reachable Kubernetes API server, so no kubectl diagnostics.'
+        return 0
+    fi
     kubectl get nodes -o wide || true
     # Labels and taints are what several of the node customisation
     # assertions fail on, and the namespace is gone by the time anyone
@@ -80,6 +196,13 @@ on_exit() {
     rc=$?
     if [ "${rc}" -ne 0 ]; then
         dump_state
+    fi
+    # Repeated after the diagnostics as well as before them: the verdict is
+    # what triage reads first, the dump above is dozens of lines long, and
+    # this makes the last line of a capacity failure say that it was one.
+    if [ "${rc}" -eq "${CAPACITY_EXIT}" ]; then
+        echo
+        echo '=== UNDER-CLOUD CAPACITY FAILURE: re-queue, the plugin is not implicated ==='
     fi
 }
 # An EXIT trap rather than ERR: ERR traps do not fire for explicit
@@ -451,7 +574,8 @@ cat - > "${manifest_dir}/ci-agent.yaml" <<'AGENTCONFIG'
 node-label: [ci-role=agent]
 AGENTCONFIG
 
-sf-client k3s create "${CLUSTER}" \
+create_cluster "${CLUSTER}" \
+    sf-client k3s create "${CLUSTER}" \
     --control-plane-count 1 --worker-count 2 --metal-address-count 2 \
     --manifest "${manifest_dir}/ci-staged.yaml" \
     --server-config "${manifest_dir}/ci-server.yaml" \
@@ -624,7 +748,7 @@ assert_instance_size 'worker' "${first_worker}" \
 
 status 'Expand the cluster with an extra worker'
 before_workers=$(worker_uuids | sort)
-sf-client k3s expand-workers "${CLUSTER}" --worker-count 1
+expand_workers sf-client k3s expand-workers "${CLUSTER}" --worker-count 1
 # expand-workers waits for the workers it adds to be Ready before it
 # returns, so the cluster is healthy now, before wait_for_nodes below has
 # waited for anything itself. --strict makes that an assertion.
@@ -794,7 +918,12 @@ cat - > "${minimal_config_dir}/ci-server.yaml" <<'SERVERCONFIG'
 node-taint: []
 SERVERCONFIG
 
-sf-client k3s create "${MINIMAL_CLUSTER}" \
+# Retried on a capacity refusal as the main cluster is. The delete which
+# cleans up between attempts leaves the borrowed network alone -- which is
+# the behaviour asserted at the end of this script -- so a retry builds on
+# the same network this one was handed.
+create_cluster "${MINIMAL_CLUSTER}" \
+    sf-client k3s create "${MINIMAL_CLUSTER}" \
     --control-plane-count 1 --worker-count 1 --metal-address-count 0 \
     --no-metallb --no-longhorn --no-kubeconfig \
     --network "${minimal_network_uuid}" \
