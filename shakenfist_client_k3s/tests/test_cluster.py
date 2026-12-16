@@ -6663,7 +6663,7 @@ class ParseNodePodsTestCase(testtools.TestCase):
 
     def test_the_wrong_number_of_fields_is_counted(self):
         self.assertUnreadable('pod\tdefault\tweb\tRunning')
-        self.assertUnreadable('pod\tdefault\tweb\tRunning\t\textra')
+        self.assertUnreadable('pod\tdefault\tweb\tRunning\t\t\textra')
 
     def test_a_name_the_api_would_not_have_printed_is_counted(self):
         for namespace, pod in [('UPPER', 'web'), ('default', 'Web'),
@@ -6677,8 +6677,12 @@ class ParseNodePodsTestCase(testtools.TestCase):
             self.assertUnreadable(_pod_line('default', 'web', phase))
 
     def test_an_ownership_column_this_version_did_not_print_is_counted(self):
-        self.assertUnreadable('pod\tdefault\tweb\tRunning\tdeployment')
-        self.assertUnreadable('pod\tdefault\tweb\tRunning\tdaemonsetdaemonset')
+        self.assertUnreadable('pod\tdefault\tweb\tRunning\tdeployment\t')
+        self.assertUnreadable(
+            'pod\tdefault\tweb\tRunning\tdaemonsetdaemonset\t')
+
+    def test_a_mirror_column_this_version_did_not_print_is_counted(self):
+        self.assertUnreadable('pod\tdefault\tweb\tRunning\t\tmirrormirror')
 
     def test_the_readable_lines_of_a_mixed_answer_are_still_read(self):
         readings = self.parse('%s\nnonsense\n%s\n' % (
@@ -6729,6 +6733,25 @@ class PodsInTheWayTestCase(testtools.TestCase):
         self.assertEqual(1, len(parsed['pods']))
         self.assertEqual([], cluster_module.pods_in_the_way(parsed['pods']))
 
+        # And the annotation is the whole of the test, because it is the
+        # only signal the drain's filter reads. The fragment names it and
+        # never looks at the owner reference's kind, which that filter
+        # does not look at either, so the word is absent from it.
+        self.assertIn('index .metadata.annotations '
+                      '"kubernetes.io/config.mirror"',
+                      cluster_module._KUBERNETES_POD_MIRROR)
+        self.assertNotIn('Node', cluster_module._KUBERNETES_POD_MIRROR)
+
+    def test_a_daemonset_owner_is_only_trusted_from_the_apps_group(self):
+        # A kind alone is not an identity: any CRD may publish a kind
+        # DaemonSet, and the drain's own filter compares the kind and the
+        # apiVersion together (isControllerRefDaemonSet()), so the column
+        # which exempts a pod here does too. No Go template engine runs
+        # where these tests do, so the template's text is the only thing a
+        # unit test can check; the merge tier runs the real one against a
+        # cluster.
+        self.assertIn('(eq .apiVersion "apps/v1")',
+                      cluster_module._KUBERNETES_POD_DAEMONSET)
 
     def test_a_finished_pod_is_not_in_the_way(self):
         # A record of work rather than work. These really do sit on these
@@ -9753,7 +9776,7 @@ class RemoveWorkerOnlyIfEmptyTestCase(testtools.TestCase):
         # A pod nobody can read is not a pod which is not there, and this
         # is the verb where reading it as absent destroys something.
         client, _, cluster = self._cluster(
-            pods='%s\npod\tdefault\tweb\tEvicted\t\n' % _pod_line(
+            pods='%s\npod\tdefault\tweb\tEvicted\t\t\n' % _pod_line(
                 'kube-system', 'alloy-dqx8v', 'Running', daemonset=True))
 
         e = self.assertRaises(exceptions.WorkerPodsUnreadableError,

@@ -1497,17 +1497,20 @@ _KUBERNETES_POD_DAEMONSET = (
     '{{end}}{{end}}{{end}}{{end}}'
     '{{end}}{{end}}{{end}}')
 
-# The go-template fragment NODE_PODS_TEMPLATE prints 'mirror' with when the
-# pod is a mirror pod, and nothing otherwise.
+# The go-template fragment NODE_PODS_TEMPLATE prints 'mirror' when the pod
+# is a mirror pod, and nothing otherwise.
 #
 # The annotation is the test, and only the annotation. A mirror pod is the
 # read-only copy the API server holds of a static pod the kubelet runs from
 # a manifest on disk, and 'kubectl drain' decides which pods to skip by
 # testing for this annotation alone (kubernetes/kubectl, pkg/drain/
-# filters.go, mirrorPodFilter). Its controlling owner reference is of kind
-# Node, which is not a test worth making: a CRD whose kind is Node exists
-# (Longhorn's nodes.longhorn.io), so a test on the kind alone would pass
-# for pods which are not mirror pods at all.
+# filters.go, mirrorPodFilter). That filter does not look at the pod's
+# owner references at all, so neither does this one.
+#
+# The DaemonSet column beside it is the other half of the same filter file:
+# isControllerRefDaemonSet() compares the reference's kind and its
+# apiVersion against apps/v1's DaemonSet, which is why
+# _KUBERNETES_POD_DAEMONSET tests both.
 _KUBERNETES_POD_MIRROR = (
     '{{if .metadata}}{{if .metadata.annotations}}'
     '{{if index .metadata.annotations "kubernetes.io/config.mirror"}}mirror'
@@ -1692,10 +1695,12 @@ def pods_in_the_way(pods):
 
     A DaemonSet's pod is not in the way: it exists because the node does,
     the drain is told to ignore it, and it goes when the node goes. What
-    makes it one is its own metadata -- an owner reference of kind
-    DaemonSet marked as its controller -- and the API server does not
-    check that such a reference names an object which exists, so a pod
-    can claim one and be passed over here. That is what
+    makes it one is its own metadata -- an owner reference marked as its
+    controller whose kind is DaemonSet and whose apiVersion is apps/v1,
+    the pair the drain's own filter compares (kubernetes/kubectl,
+    pkg/drain/filters.go, isControllerRefDaemonSet) -- and the API server
+    does not check that such a reference names an object which exists, so
+    a pod can claim one and be passed over here. That is what
     'drain --ignore-daemonsets' trusts as well, and anyone who can create
     a pod on the cluster is already inside it. Nor is
     a pod which has already reached Succeeded or Failed -- a finished
@@ -1711,13 +1716,22 @@ def pods_in_the_way(pods):
     ``kubernetes.io/config.mirror`` annotation, which is the only signal
     the filter reads (#174).
 
-    The two sets now agree about mirror pods, and about nothing else. They
-    are deliberately not the same set as the one an unforced ``kubectl
-    drain`` would evict, in three known ways. A drain evicts a pod which
-    has already finished, which this excludes. It declines a pod no
-    controller owns unless it is given ``--force``, which this counts. And
-    it errors on a pod whose DaemonSet has been deleted rather than passing
-    over it, which this exempts along with every other DaemonSet pod.
+    The two sets are not the same set, and this is where they differ
+    rather than a claim that they agree. Against the drain this caller
+    runs -- ``kubectl drain --ignore-daemonsets --delete-emptydir-data``
+    -- there are three differences. A drain evicts a pod which has already
+    finished, which this excludes. It declines a pod no controller owns
+    unless it is given ``--force``, which this counts. And it errors on a
+    pod whose DaemonSet has been deleted rather than passing over it,
+    which this exempts along with every other DaemonSet pod. With those
+    two flags the sets agree about mirror pods, about DaemonSet pods,
+    about ``emptyDir`` pods and about every ordinary controller-owned
+    running pod, the last being the whole point of the check. A bare
+    ``kubectl drain``, with neither flag, differs in two more ways:
+    ``daemonSetFilter`` aborts on any running DaemonSet pod when
+    ``--ignore-daemonsets`` is absent, and ``localStorageFilter`` aborts
+    on any pod with an ``emptyDir`` when ``--delete-emptydir-data`` is
+    absent, where this counts neither.
     """
     return [pod for pod in pods
             if not pod['daemonset']
@@ -6048,9 +6062,9 @@ class Cluster:
         order is what makes this worth asking at all.
 
         Returns the pods which are in the way, which is the empty list for
-        a node holding nothing but DaemonSet pods and finished ones. See
-        ``pods_in_the_way()`` for the one way that set is stricter than
-        what an unforced drain would evict. The
+        a node holding nothing but DaemonSet pods, mirror pods and
+        finished ones. See ``pods_in_the_way()`` for the three ways that
+        set differs from what the drain this caller runs would evict. The
         judgement is pods_in_the_way()'s and the parsing is
         parse_node_pods()'s; this is the part which has to decide what to
         do about an answer it cannot read.

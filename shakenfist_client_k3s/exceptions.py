@@ -410,18 +410,22 @@ class WorkerNotEmptyError(K3sClusterException):
     has been cordoned, so a node which was empty when it was looked at
     cannot have been given new work by the time it is drained.
 
-    What is in the way is any pod which is not managed by a DaemonSet and
-    has not already reached ``Succeeded`` or ``Failed``. A DaemonSet pod
-    goes with the node and the drain is already told to ignore it; a
-    finished pod is a record of work rather than work. Everything else
+    What is in the way is any pod which is not managed by a DaemonSet,
+    which is not a mirror pod and which has not already reached
+    ``Succeeded`` or ``Failed``. A DaemonSet pod goes with the node and
+    the drain is already told to ignore it; a mirror pod is the API
+    server's copy of a static pod, which a drain skips whatever flags it
+    was given; a finished pod is a record of work rather than work.
+    Everything else
     counts, including a pod which is merely registered and idle, because
     nothing visible from outside the cluster distinguishes a pod waiting
     for work from one about to be given some.
 
     ``pods`` is what was found, each entry as ``parse_node_pods()`` read
     it: ``namespace``, ``pod``, ``phase`` (``None`` for a pod whose phase
-    Kubernetes did not report) and ``daemonset``, which is ``False`` for
-    every pod which is in the way. A caller can log what stopped the
+    Kubernetes did not report), ``daemonset`` and ``mirror``, the last two
+    ``False`` for every pod which is in the way. A caller can log what
+    stopped the
     removal without parsing the message. The message names the first
     ``DESCRIBED_PODS`` of them and then how many more there were, because
     a node at Kubernetes' default limit of 110 pods would otherwise
