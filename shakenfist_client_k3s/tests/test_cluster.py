@@ -6512,15 +6512,6 @@ class NodePodsCommandTestCase(testtools.TestCase):
         self.assertIn('(eq .apiVersion "apps/v1")',
                       cluster_module.NODE_PODS_TEMPLATE)
 
-    def test_a_mirror_pod_is_recognised_by_its_annotation(self):
-        # The drain's own filter reads the annotation and never the owner
-        # reference, so this does too. An assertion that both appear
-        # somewhere would not say that the annotation is the test.
-        self.assertIn('index .metadata.annotations '
-                      '"kubernetes.io/config.mirror"',
-                      cluster_module.NODE_PODS_TEMPLATE)
-        self.assertNotIn('"Node"', cluster_module.NODE_PODS_TEMPLATE)
-
     def test_every_phase_kubernetes_has_is_matched(self):
         # A phase the template does not match prints nothing and reads as
         # a pod with no phase, which the check counts as in the way. That
@@ -6745,6 +6736,14 @@ class PodsInTheWayTestCase(testtools.TestCase):
         self.assertEqual(0, parsed['unreadable_lines'])
         self.assertEqual(1, len(parsed['pods']))
         self.assertEqual([], cluster_module.pods_in_the_way(parsed['pods']))
+
+        # And the annotation is what recognises one, because it is the only
+        # signal the drain's filter reads. Nothing here tests an owner
+        # reference, so the template never names a kind for it.
+        self.assertIn('index .metadata.annotations '
+                      '"kubernetes.io/config.mirror"',
+                      cluster_module.NODE_PODS_TEMPLATE)
+        self.assertNotIn('"Node"', cluster_module.NODE_PODS_TEMPLATE)
 
     def test_a_finished_pod_is_not_in_the_way(self):
         # A record of work rather than work. These really do sit on these
