@@ -291,7 +291,7 @@ contributor whose earlier pull request was approved does not
 inherit that approval for the next push.
 
 What stands behind the approval, though, is nothing: **no job
-here carries a fork guard.** shakenfist/shakenfist takes the
+here but CodeQL carries a fork guard.** shakenfist/shakenfist takes the
 same approval-based posture and writes it down with its
 reasoning; this repository took it without writing it down,
 which is the gap this section closes. Once approved, the fork's
@@ -314,13 +314,12 @@ pull request runs
   `issues: write`, before any human or assistant read of it;
 * the cluster deployment tier, if the change reaches the merge
   queue, which runs `tools/ci_deploy_test.sh` from the branch on
-  an `s-cluster` runner;
-* CodeQL's `Autobuild` on a persistent `[self-hosted, static]`
-  runner. Python needs no compilation, but the extractor
-  resolves imports and may install the project's declared
-  dependencies, which would run the branch's build backend
-  there. Treat that as in scope until somebody has read what the
-  extractor actually does.
+  an `s-cluster` runner.
+
+The CodeQL `analyze` job is the one exception: it carries a fork
+guard, so a fork's pull request never reaches its `[self-hosted,
+static]` runner, where the `Autobuild` extractor would otherwise
+resolve the branch's imports and dependencies.
 
 The `vm` runners hold `/srv/github/id_ci`, the key to every node
 in the CI mesh, and the `~/.shakenfist` credentials the
