@@ -303,6 +303,15 @@ pull request runs
   `tox.ini` and any hook its `.pre-commit-config.yaml` names,
   including a `language: system` hook that is simply a shell
   command;
+* `supply-chain.yml`'s `gitleaks` and `agent-context` jobs on
+  `[self-hosted, vm, debian-13, s]`. `agent-context` runs
+  `pre-commit run skillsaw --all-files`, which resolves the hook
+  through the branch's own `.pre-commit-config.yaml`, so a
+  `repo: local`, `language: system` entry named `skillsaw` runs
+  an arbitrary command there;
+* `automated_reviewer` in `functional-tests.yml`, which feeds the
+  fork's diff to an LLM holding `pull-requests: write` and
+  `issues: write`, before any human or assistant read of it;
 * the cluster deployment tier, if the change reaches the merge
   queue, which runs `tools/ci_deploy_test.sh` from the branch on
   an `s-cluster` runner;

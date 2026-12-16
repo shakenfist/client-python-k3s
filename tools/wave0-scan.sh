@@ -14,7 +14,9 @@
 # contributor's tree, or reading history with its attributes, would let
 # the contributor choose what runs and what passes.
 #
-# Run it before checking out, testing or approving CI on the branch.
+# Run it before testing or approving CI on the branch, and before
+# opening a checkout of it in an editor or a direnv shell. The checkout
+# itself runs nothing, so a local ref made by `gh pr checkout` will do.
 # Fetching the script through `git show` means the copy that runs is
 # BASE's even when the current checkout is the contributor's branch:
 #
@@ -88,13 +90,16 @@ echo "Scanning ${COUNT} commit(s): ${BASE_REF} (${BASE:0:12}) .. ${1} (${HEAD_SH
 # .gitattributes can mark a file -diff, which turns its patch into
 # "Binary files differ" for anything reading history in that checkout;
 # .envrc and .vscode/ run on the operator's machine when the review
-# worktree is opened in a shell with direnv or in an editor.
+# worktree is opened in a shell with direnv or in an editor. Agent
+# context is a control surface too: an LLM reads it to learn the
+# conventions, so a branch editing it changes what the reviewer believes.
 CONTROL_PATHS=(
     .github/ tools/ tox.ini .stestr.conf
     .pre-commit-config.yaml .gitleaks.toml .gitleaksignore
     .skillsaw.yaml .skillsaw.yml .claudelint.yaml .claudelint.yml
     collection/.ansible-lint renovate.json
     ':(glob)**/.gitattributes' .gitmodules .envrc .vscode/
+    AGENTS.md CLAUDE.md .claude/ ':(glob)*-TEMPLATE.md' PUSH-AUDIT.md
 )
 # The Python equivalents of a build script. setup.py and a build-system
 # entry in pyproject.toml run at install time; a conftest.py is imported
@@ -152,9 +157,14 @@ BIDI_PATTERN="$(sed -n "s/^PATTERN='\(.*\)'$/\1/p" "$WORK/base/tools/check-bidi.
 bidi_files() {
     # check-bidi.sh skips paths that do not exist, so the list is
     # NUL-delimited: a name with a space must not become two misses.
+    local list="$WORK/bidi-files"
     (cd "$WORK/pr" \
-        && git diff -z --name-only --diff-filter=ACMR "${BASE}...${HEAD_SHA}" \
-        | xargs -0 -r bash "$WORK/base/tools/check-bidi.sh")
+        && git diff -z --name-only --diff-filter=ACMR "${BASE}...${HEAD_SHA}" > "$list") || return 1
+    if [ ! -s "$list" ]; then
+        echo "no added or modified files to scan"
+        return 0
+    fi
+    (cd "$WORK/pr" && xargs -0 bash "$WORK/base/tools/check-bidi.sh" < "$list")
 }
 
 no_match() {
@@ -219,11 +229,13 @@ repos:
     rev: ${GITLEAKS_REV}
     hooks:
       - id: gitleaks
+        pass_filenames: false
         entry: gitleaks git --redact --verbose --no-banner --ignore-gitleaks-allow '--log-opts=--text --diff-merges=first-parent ${RANGE}'
   - repo: https://github.com/stbenjam/skillsaw
     rev: ${SKILLSAW_REV}
     hooks:
       - id: skillsaw
+        pass_filenames: false
         entry: skillsaw lint --no-custom-rules
 EOF
 

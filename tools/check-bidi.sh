@@ -34,12 +34,15 @@ set -euo pipefail
 PATTERN='[\x{202a}-\x{202e}\x{2066}-\x{2069}\x{200b}-\x{200f}\x{feff}]'
 
 if [ $# -eq 0 ]; then
-    mapfile -t FILES < <(git ls-files)
+    # A failing process substitution is invisible to set -e, so read
+    # the list into a variable and let the assignment's status stop us.
+    LISTING="$(git ls-files)" || { echo "check-bidi: git ls-files failed" >&2; exit 2; }
+    mapfile -t FILES <<< "$LISTING"
 else
     FILES=("$@")
 fi
 
-if [ ${#FILES[@]} -eq 0 ]; then
+if [ ${#FILES[@]} -eq 0 ] || { [ ${#FILES[@]} -eq 1 ] && [ -z "${FILES[0]}" ]; }; then
     echo "check-bidi: no files to scan."
     exit 0
 fi
@@ -62,12 +65,13 @@ UNSCANNED=0
 # One grep per file, so the error output names the file and line. grep
 # exits 1 on no match, 0 on match, 2 on error -- a match is a failure,
 # no match is success, and an error is neither: a file grep could not
-# read has not been shown to be clean. -I skips binary files, which
-# keeps a fixture whose bytes happen to encode a bidi codepoint from
-# reading as an attack.
+# read has not been shown to be clean. -a reads binary files as text,
+# because grep -I would report a file with a NUL byte as clean having
+# scanned none of it; bytes that are not valid UTF-8 make grep -P exit
+# 2, so such a file is reported unscanned rather than clean.
 for f in "${EXISTING[@]}"; do
     rc=0
-    LC_ALL=C.UTF-8 grep -nPI "$PATTERN" -- "$f" || rc=$?
+    LC_ALL=C.UTF-8 grep -naP "$PATTERN" -- "$f" || rc=$?
     case $rc in
         0)
             echo "check-bidi: suspicious Unicode codepoint in $f" >&2

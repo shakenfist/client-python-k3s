@@ -2,20 +2,12 @@
 
 ## Prompt
 
-Before responding to questions or discussion points in this
-document, explore the client-python-k3s codebase thoroughly.
-Read relevant source files, understand existing patterns (the
-`shakenfist_client.plugin` entry point and Click command group
-in `__init__.py`, the orchestration and cluster state in
-`cluster.py`, the go-template `kubectl` commands and the
-parsers that read their output, agent operation submission and
-the wait loops, the two-mode progress reporting in
-`progress.py`), and ground your answers in what the code
-actually does today. Do not speculate about the codebase when
-you could read it instead. Where a question touches on external
-concepts (the Shaken Fist API and in-guest agent, k3s,
-Kubernetes pod ownership and eviction, MetalLB, Longhorn,
-helm), research as needed to give a confident answer. Flag any
+This document is a procedure for reviewing a contributor's pull
+request, not a discussion. Read the contributor's diff and the
+control files it changes, and nothing else from the branch is to
+be run. Ground every claim about what CI does in `.github/` and
+`docs/testing.md` rather than in the PR description, ground
+claims about the code in the source at `develop`, and flag
 uncertainty explicitly rather than guessing.
 
 Consult `ARCHITECTURE.md` for the plugin structure and cluster
@@ -51,7 +43,11 @@ The guiding principles for merging external PRs:
    skim, and the assistant reading the diff is itself exposed
    to injection attempts. We use deterministic tooling as a
    third layer since those tools cannot be manipulated by the
-   content they scan.
+   content they scan. CI's own LLM reviewer (`automated_reviewer`
+   in `functional-tests.yml`) also reads the diff, with
+   `pull-requests: write`, as soon as a fork's workflows are
+   approved -- outside this ordering, so the approval decision
+   precedes that exposure rather than following it.
 5. **Teach when practical, but don't block on it.** Where a
    contributor shows willingness to iterate, prefer posting
    findings as PR comments and giving them a round. Where
@@ -111,7 +107,9 @@ Options:
   contributor. All non-blocking findings become our own
   follow-up plan. Default when the contributor has repeatedly
   declined to iterate.
-- **Light** -- post findings as a single PR comment, give the
+- **Light** -- post findings as a single PR comment (drafted in
+  `PR-COMMENT-DRAFT.md`, which is local-only like
+  `REVIEW-STATE.md`), give the
   contributor a chance to address the blocking items. Prefer
   vague urgency ("take whatever time you need") over hard
   deadlines -- vague urgency tends to produce better engagement
@@ -269,8 +267,13 @@ before approving CI.
 On this repository CI's own content scanners are `gitleaks` and
 the skillsaw agent-context lint in `supply-chain.yml`, plus
 CodeQL. All of them run on a fork's pull request once its
-workflows are approved, so their overlap with Wave 0 is real
-redundancy rather than ryll's "only coverage". What CI does
+workflows are approved, but they are not purely scanners: the
+`agent-context` job runs `pre-commit run skillsaw --all-files`
+from the fork's checkout on a `vm` runner, so the fork's own
+`.pre-commit-config.yaml` decides what the hook named
+`skillsaw` is, and a `language: system` entry with that id runs
+an arbitrary command. Wave 0's control-file list catches that
+only if it is read before approval. What CI does
 *not* add is a scan that happens before the fork's code runs:
 `sanity_checks` runs the fork's `tox` and `pre-commit` on a `vm`
 runner in the same approval, and CodeQL's `Autobuild` step runs
@@ -688,11 +691,14 @@ Before declaring the merge process complete:
 - [ ] Wave 2 LLM quality review complete.
 - [ ] All findings classified (blocking / follow-up / teach /
       ignore).
+- [ ] `REVIEW-STATE.md` and `PR-COMMENT-DRAFT.md` stay local and
+      uncommitted (`.gitignore` carries both).
 - [ ] `REVIEW-STATE.md` reflects the current findings, branch
       state, and next actions.
 - [ ] Blocking findings fixed on the contributor's branch with
       the smallest possible patch.
-- [ ] Teach findings posted as a PR comment (if teachy mode).
+- [ ] Teach findings drafted in `PR-COMMENT-DRAFT.md` and posted
+      as a PR comment (if teachy mode).
 - [ ] `docs/plans/PLAN-prNN-followup.md` drafted and committed
       on our follow-up branch *before* merge.
 - [ ] `docs/plans/index.md` updated.

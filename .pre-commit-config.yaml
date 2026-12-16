@@ -13,7 +13,9 @@ repos:
   # staged, so a key is caught before it is committed rather than after
   # it is pushed. The rev is also what tools/wave0-scan.sh runs when it
   # scans an external contributor's commits, which is why the version
-  # is pinned here rather than left to whatever the host has.
+  # is pinned here rather than left to whatever the host has. Under
+  # `--all-files`, as CI runs it, nothing is staged and this passes
+  # having read nothing; supply-chain.yml's own scan is CI's coverage.
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
