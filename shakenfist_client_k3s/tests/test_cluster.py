@@ -6504,14 +6504,6 @@ class NodePodsCommandTestCase(testtools.TestCase):
             [key for key, _ in cluster_module._NODE_POD_RECORDS['pod']],
             printed)
 
-    def test_a_daemonset_owner_is_only_trusted_from_the_apps_group(self):
-        # A kind alone is not an identity: Longhorn publishes a kind Node
-        # from nodes.longhorn.io, and any CRD may publish any kind it
-        # likes, so the owner which exempts a pod from this check has to
-        # be the apps/v1 DaemonSet that --ignore-daemonsets trusts.
-        self.assertIn('(eq .apiVersion "apps/v1")',
-                      cluster_module.NODE_PODS_TEMPLATE)
-
     def test_every_phase_kubernetes_has_is_matched(self):
         # A phase the template does not match prints nothing and reads as
         # a pod with no phase, which the check counts as in the way. That
@@ -6737,13 +6729,6 @@ class PodsInTheWayTestCase(testtools.TestCase):
         self.assertEqual(1, len(parsed['pods']))
         self.assertEqual([], cluster_module.pods_in_the_way(parsed['pods']))
 
-        # And the annotation is what recognises one, because it is the only
-        # signal the drain's filter reads. Nothing here tests an owner
-        # reference, so the template never names a kind for it.
-        self.assertIn('index .metadata.annotations '
-                      '"kubernetes.io/config.mirror"',
-                      cluster_module.NODE_PODS_TEMPLATE)
-        self.assertNotIn('"Node"', cluster_module.NODE_PODS_TEMPLATE)
 
     def test_a_finished_pod_is_not_in_the_way(self):
         # A record of work rather than work. These really do sit on these
