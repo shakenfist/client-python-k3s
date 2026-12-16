@@ -544,15 +544,13 @@ until its DaemonSets' pods are scheduled, and what a cluster running
 no DaemonSets has for good. Refusing an empty answer would refuse
 those workers forever.
 
-This is not quite the same set a `kubectl drain` would evict, and is
-stricter in one known way: a drain skips a mirror pod -- the copy the
-API server holds of a static pod the kubelet runs from a manifest on
-disk -- whatever flags it was given, while `--only-if-empty` counts one
-as work, because a mirror pod's controlling owner reference is of kind
-`Node` rather than `DaemonSet`. A worker carrying a static pod is
-therefore refused for as long as it carries one. That is the safe
-direction to be wrong in, and a k3s worker has no static pods unless
-somebody put a manifest in the kubelet's directory.
+This is the same set a `kubectl drain` would evict, for the pods a
+node's list shows. A drain skips a mirror pod -- the copy the API server
+holds of a static pod the kubelet runs from a manifest on disk --
+whatever flags it was given, and `--only-if-empty` skips one too: a
+mirror pod's controlling owner reference is of kind `Node` rather than
+`DaemonSet`, and that is how it is told apart from a pod somebody
+scheduled onto the node.
 
 "Managed by a DaemonSet" means the pod says so: it carries an owner
 reference of kind `DaemonSet` marked as its controller. Kubernetes does
