@@ -6408,10 +6408,11 @@ def _k3s_config_files(commands):
     return files
 
 
-def _pod_line(namespace, pod, phase, daemonset=False):
+def _pod_line(namespace, pod, phase, daemonset=False, mirror=False):
     """One line of node_pods_command()'s output, as kubectl renders it."""
     return '\t'.join(['pod', namespace, pod, phase,
-                      'daemonset' if daemonset else ''])
+                      'daemonset' if daemonset else '',
+                      'mirror' if mirror else ''])
 
 
 # What the command prints for a worker of a cluster like the one this
@@ -6474,7 +6475,7 @@ class NodePodsCommandTestCase(testtools.TestCase):
         # Everything else -- every separator and every value -- comes from
         # an action, so a pod's own fields cannot reach the output except
         # through a value the parser validates.
-        self.assertEqual('poddaemonset', GO_TEMPLATE_ACTION_RE.sub(
+        self.assertEqual('poddaemonsetmirror', GO_TEMPLATE_ACTION_RE.sub(
             '', cluster_module.NODE_PODS_TEMPLATE))
 
     def test_the_line_has_its_records_fields(self):
@@ -6493,7 +6494,8 @@ class NodePodsCommandTestCase(testtools.TestCase):
         sources = [('{{.metadata.namespace}}', 'namespace'),
                    ('{{.metadata.name}}', 'pod'),
                    ('{{.status.phase}}', 'phase'),
-                   ('daemonset', 'daemonset')]
+                   ('daemonset', 'daemonset'),
+                   ('kubernetes.io/config.mirror', 'mirror')]
         printed = [next((key for marker, key in sources if marker in column),
                         None)
                    for column
@@ -6501,6 +6503,23 @@ class NodePodsCommandTestCase(testtools.TestCase):
         self.assertEqual(
             [key for key, _ in cluster_module._NODE_POD_RECORDS['pod']],
             printed)
+
+    def test_a_daemonset_owner_is_only_trusted_from_the_apps_group(self):
+        # A kind alone is not an identity: Longhorn publishes a kind Node
+        # from nodes.longhorn.io, and any CRD may publish any kind it
+        # likes, so the owner which exempts a pod from this check has to
+        # be the apps/v1 DaemonSet that --ignore-daemonsets trusts.
+        self.assertIn('(eq .apiVersion "apps/v1")',
+                      cluster_module.NODE_PODS_TEMPLATE)
+
+    def test_a_mirror_pod_is_recognised_by_its_annotation(self):
+        # The drain's own filter reads the annotation and never the owner
+        # reference, so this does too. An assertion that both appear
+        # somewhere would not say that the annotation is the test.
+        self.assertIn('index .metadata.annotations '
+                      '"kubernetes.io/config.mirror"',
+                      cluster_module.NODE_PODS_TEMPLATE)
+        self.assertNotIn('"Node"', cluster_module.NODE_PODS_TEMPLATE)
 
     def test_every_phase_kubernetes_has_is_matched(self):
         # A phase the template does not match prints nothing and reads as
@@ -6519,7 +6538,8 @@ class NodePodsCommandTestCase(testtools.TestCase):
         # the kind has to be inside the test of .controller, and an
         # assertion that both appear somewhere would not say that.
         self.assertIn(
-            '{{if .controller}}{{if .kind}}{{if eq .kind "DaemonSet"}}',
+            '{{if .controller}}{{if .kind}}{{if .apiVersion}}'
+            '{{if and (eq .kind "DaemonSet") (eq .apiVersion "apps/v1")}}',
             cluster_module.NODE_PODS_TEMPLATE)
 
 
@@ -6615,13 +6635,13 @@ class ParseNodePodsTestCase(testtools.TestCase):
         self.assertEqual(
             {'pods': [
                 {'namespace': 'kube-system', 'pod': 'alloy-dqx8v',
-                 'phase': 'Running', 'daemonset': True},
+                 'phase': 'Running', 'daemonset': True, 'mirror': False},
                 {'namespace': 'kube-system',
                  'pod': 'helm-install-traefik-4m2zr',
-                 'phase': 'Succeeded', 'daemonset': False},
+                 'phase': 'Succeeded', 'daemonset': False, 'mirror': False},
                 {'namespace': 'arc-runners',
                  'pod': 'k3s-static-hunkydory-runner-lxj65',
-                 'phase': 'Running', 'daemonset': False}],
+                 'phase': 'Running', 'daemonset': False, 'mirror': False}],
              'unreadable_lines': 0},
             self.parse(NODE_PODS_OUTPUT))
 
@@ -6633,14 +6653,14 @@ class ParseNodePodsTestCase(testtools.TestCase):
     def test_a_crlf_and_trailing_spaces_do_not_make_a_line_unreadable(self):
         self.assertEqual(
             {'pods': [{'namespace': 'default', 'pod': 'web', 'phase': 'Running',
-                       'daemonset': False}],
+                       'daemonset': False, 'mirror': False}],
              'unreadable_lines': 0},
-            self.parse('pod\tdefault \tweb\tRunning \t \r\n'))
+            self.parse('pod\tdefault \tweb\tRunning \t \t \r\n'))
 
     def test_a_pod_with_no_phase_is_read_as_having_none(self):
         self.assertEqual(
             [{'namespace': 'default', 'pod': 'web', 'phase': None,
-              'daemonset': False}],
+              'daemonset': False, 'mirror': False}],
             self.parse(_pod_line('default', 'web', ''))['pods'])
 
     def test_a_line_of_another_type_is_counted(self):
@@ -6710,6 +6730,21 @@ class PodsInTheWayTestCase(testtools.TestCase):
         # and it goes when the node goes.
         self.assertEqual([], cluster_module.pods_in_the_way(self._pods(
             ('kube-system', 'alloy-dqx8v', 'Running', True))))
+
+    def test_a_mirror_pod_is_not_in_the_way(self):
+        # The API server's copy of a static pod. A drain skips one
+        # whatever flags it was given, and this is the set a drain acts
+        # on, so it is skipped here too (#174).
+        #
+        # Asserted through the line the command prints rather than by
+        # building the dict by hand, and with the parse checked first: a
+        # line this version cannot read would also leave nothing in the
+        # way, which would let this pass without the column it is about.
+        parsed = cluster_module.parse_node_pods(_pod_line(
+            'kube-system', 'etcd-k3s-banana-node-002', 'Running', mirror=True))
+        self.assertEqual(0, parsed['unreadable_lines'])
+        self.assertEqual(1, len(parsed['pods']))
+        self.assertEqual([], cluster_module.pods_in_the_way(parsed['pods']))
 
     def test_a_finished_pod_is_not_in_the_way(self):
         # A record of work rather than work. These really do sit on these
@@ -9551,7 +9586,8 @@ class RemoveWorkerOnlyIfEmptyTestCase(testtools.TestCase):
         self.assertEqual(
             [{'namespace': 'arc-runners',
               'pod': 'k3s-static-hunkydory-runner-lxj65',
-              'phase': 'Running', 'daemonset': False}], e.pods)
+              'phase': 'Running', 'daemonset': False, 'mirror': False}],
+            e.pods)
         self.assertIn('k3s-static-hunkydory-runner-lxj65', str(e))
         self.assertIn('arc-runners', str(e))
 
