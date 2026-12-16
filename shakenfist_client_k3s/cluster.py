@@ -1496,10 +1496,22 @@ _KUBERNETES_POD_DAEMONSET = (
     '{{end}}{{end}}{{end}}'
     '{{end}}{{end}}{{end}}')
 
+# The same fragment for a mirror pod, which prints 'mirror'. A mirror pod
+# is the API server's read-only copy of a static pod the kubelet runs from
+# a manifest on disk, and its controlling owner reference is of kind
+# 'Node' rather than 'DaemonSet'. 'kubectl drain' skips one whatever flags
+# it was given, so one is not work on the node either (issue #174).
+_KUBERNETES_POD_MIRROR = (
+    '{{if .metadata}}{{if .metadata.ownerReferences}}'
+    '{{range .metadata.ownerReferences}}'
+    '{{if .controller}}{{if .kind}}{{if eq .kind "Node"}}mirror'
+    '{{end}}{{end}}{{end}}'
+    '{{end}}{{end}}{{end}}')
+
 # The go-template node_pods_command()'s 'kubectl get pods' renders with:
 # one line per pod on the node, 'pod', the pod's namespace, its name, its
-# phase and whether a DaemonSet controls it, tab separated.
-# parse_node_pods() reads these lines.
+# phase, whether a DaemonSet controls it and whether it is a mirror pod,
+# tab separated. parse_node_pods() reads these lines.
 NODE_PODS_TEMPLATE = (
     '{{range .items}}'
     'pod' + _KUBERNETES_TAB +
@@ -1508,7 +1520,8 @@ NODE_PODS_TEMPLATE = (
     '{{if .metadata}}{{if .metadata.name}}{{.metadata.name}}'
     '{{end}}{{end}}' + _KUBERNETES_TAB +
     _KUBERNETES_POD_PHASE + _KUBERNETES_TAB +
-    _KUBERNETES_POD_DAEMONSET +
+    _KUBERNETES_POD_DAEMONSET + _KUBERNETES_TAB +
+    _KUBERNETES_POD_MIRROR +
     _KUBERNETES_NEWLINE +
     '{{end}}')
 
@@ -1583,6 +1596,19 @@ def _kubernetes_daemonset(value):
     return True
 
 
+def _kubernetes_mirror(value):
+    """Return whether the pod is a mirror pod, or _NOT_A_READING.
+
+    The column is a literal NODE_PODS_TEMPLATE prints or does not, the
+    same way _kubernetes_daemonset() reads its own.
+    """
+    if not value:
+        return False
+    if value != 'mirror':
+        return _NOT_A_READING
+    return True
+
+
 # The records parse_node_pods() reads, in the order NODE_PODS_TEMPLATE
 # prints them. Its own table rather than an entry in _KUBERNETES_RECORDS,
 # because the two parsers read different commands' output and a shared
@@ -1593,6 +1619,7 @@ _NODE_POD_RECORDS = {
         ('pod', _kubernetes_name),
         ('phase', _kubernetes_pod_phase),
         ('daemonset', _kubernetes_daemonset),
+        ('mirror', _kubernetes_mirror),
     ),
 }
 
@@ -1667,20 +1694,15 @@ def pods_in_the_way(pods):
     nothing a node's pod list shows distinguishes a pod waiting for work
     from one which has just been given some.
 
-    This is deliberately not the same set as the one an unforced
-    ``kubectl drain`` would evict, and is stricter than it in one known
-    way: a drain skips a mirror pod -- the read-only copy the API server
-    holds of a static pod the kubelet runs from a manifest on disk --
-    unconditionally, and whether ``--ignore-daemonsets`` was passed or
-    not. A mirror pod's controlling owner reference is of kind ``Node``
-    rather than ``DaemonSet``, so it is counted here as being in the way
-    and a worker carrying one is refused for as long as it carries it.
-    That is the safe direction to be wrong in, and it is not reachable on
-    a k3s worker unless somebody has put a manifest in the kubelet's
-    directory, which is why it is written down rather than detected (#174).
+    Nor is a mirror pod -- the read-only copy the API server holds of a
+    static pod the kubelet runs from a manifest on disk -- because a
+    drain skips one unconditionally, whether ``--ignore-daemonsets`` was
+    passed or not. Its controlling owner reference is of kind ``Node``
+    rather than ``DaemonSet``, which is how it is told apart from a pod
+    somebody scheduled here (issue #174).
     """
     return [pod for pod in pods
-            if not pod['daemonset']
+            if not pod['daemonset'] and not pod['mirror']
             and pod['phase'] not in KUBERNETES_FINISHED_POD_PHASES]
 
 
@@ -6007,9 +6029,8 @@ class Cluster:
         order is what makes this worth asking at all.
 
         Returns the pods which are in the way, which is the empty list for
-        a node holding nothing but DaemonSet pods and finished ones. See
-        ``pods_in_the_way()`` for the one way that set is stricter than
-        what an unforced drain would evict. The
+        a node holding nothing but DaemonSet pods, mirror pods and
+        finished ones. See ``pods_in_the_way()`` for what counts. The
         judgement is pods_in_the_way()'s and the parsing is
         parse_node_pods()'s; this is the part which has to decide what to
         do about an answer it cannot read.
