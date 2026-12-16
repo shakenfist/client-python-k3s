@@ -1507,13 +1507,19 @@ _KUBERNETES_POD_DAEMONSET = (
 # filters.go, mirrorPodFilter). That filter does not look at the pod's
 # owner references at all, so neither does this one.
 #
+# 'exists' rather than 'index' because the filter tests whether the key is
+# there, not whether its value is truthy: cli-runtime's exists() ends in
+# MapIndex(...).IsValid(), which is a presence test, so an annotation
+# present with an empty value is a mirror pod to the drain. 'index' would
+# print nothing for that pod and leave it counted as in the way.
+#
 # The DaemonSet column beside it is the other half of the same filter file:
 # isControllerRefDaemonSet() compares the reference's kind and its
 # apiVersion against apps/v1's DaemonSet, which is why
 # _KUBERNETES_POD_DAEMONSET tests both.
 _KUBERNETES_POD_MIRROR = (
     '{{if .metadata}}{{if .metadata.annotations}}'
-    '{{if index .metadata.annotations "kubernetes.io/config.mirror"}}mirror'
+    '{{if exists .metadata.annotations "kubernetes.io/config.mirror"}}mirror'
     '{{end}}{{end}}{{end}}')
 
 # The go-template node_pods_command()'s 'kubectl get pods' renders with:

@@ -6737,7 +6737,7 @@ class PodsInTheWayTestCase(testtools.TestCase):
         # only signal the drain's filter reads. The fragment names it and
         # never looks at the owner reference's kind, which that filter
         # does not look at either, so the word is absent from it.
-        self.assertIn('index .metadata.annotations '
+        self.assertIn('exists .metadata.annotations '
                       '"kubernetes.io/config.mirror"',
                       cluster_module._KUBERNETES_POD_MIRROR)
         self.assertNotIn('Node', cluster_module._KUBERNETES_POD_MIRROR)

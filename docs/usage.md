@@ -482,13 +482,13 @@ removed; the message names the worker it stopped on and says so.
 
 What counts as work is any pod that is not managed by a DaemonSet, is
 not a mirror pod and has not already reached `Succeeded` or `Failed`. A
-DaemonSet's pod goes with the node, a mirror pod is skipped by the
-drain whatever flags it is given, and a finished pod -- the
-`helm-install-*` Job pods a k3s cluster leaves behind, most often -- is
-a record of work rather than work. Everything else counts, including a pod that is running
-nothing at the time, because nothing a node's pod list shows
-distinguishes an idle pod from one that has just been given something
-to do.
+DaemonSet's pod goes with the node, a mirror pod is skipped by the drain
+whatever flags it is given, and a finished pod -- the `helm-install-*`
+Job pods a k3s cluster leaves behind, most often -- is a record of work
+rather than work. Everything else counts, including a pod that is
+running nothing at the time, because nothing a node's pod list shows
+distinguishes an idle pod from one that has just been given something to
+do.
 
 The node is cordoned before its pods are listed, and that order is the
 point of the option. A cordon closes the window for everything the
@@ -551,17 +551,17 @@ was given, and `--only-if-empty` skips one too, recognised the same way
 the drain's own filter recognises it: by the `kubernetes.io/config.mirror`
 annotation.
 
-That is where the agreement ends. Against the drain this option's
+The two sets are not the same set, and against the drain this option's
 removal runs -- `kubectl drain --ignore-daemonsets
---delete-emptydir-data` -- the two sets differ in three known ways. A
-drain evicts a pod which has already finished, and `--only-if-empty`
-does not count one. A drain declines a pod no controller owns unless it
-is given `--force`, and `--only-if-empty` counts one. And a drain errors
-on a pod whose DaemonSet has been deleted rather than passing over it,
-where `--only-if-empty` exempts it along with every other DaemonSet
-pod. With those two flags the sets agree about everything else, mirror
-pods and DaemonSet pods and `emptyDir` pods and every ordinary
-controller-owned running pod included.
+--delete-emptydir-data` -- there are three differences. A drain evicts a
+pod which has already finished, and `--only-if-empty` does not count
+one. A drain declines a pod no controller owns unless it is given
+`--force`, and `--only-if-empty` counts one. And a drain errors on a pod
+whose DaemonSet has been deleted rather than passing over it, where
+`--only-if-empty` exempts it along with every other DaemonSet pod. With
+those two flags the sets agree about everything else: mirror pods,
+DaemonSet pods, `emptyDir` pods and every ordinary controller-owned
+running pod.
 
 A bare `kubectl drain`, with neither flag, differs in two more ways:
 `daemonSetFilter` aborts on any running DaemonSet pod when
