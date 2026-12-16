@@ -82,6 +82,13 @@ Both tiers skip a change touching only `docs/`. See
   `PLAN-TEMPLATE.md`, committed on the branch that becomes the pull
   request.
 - Before pushing, work through the checks in `PUSH-AUDIT.md`.
+- A pull request from an external contributor is reviewed
+  through `MERGE-TEMPLATE.md`, which runs deterministic scanners
+  (`tools/wave0-scan.sh`) before anything of the contributor's is
+  run or CI is approved. Approving a fork's workflows is
+  privileged here: no job carries a fork guard, so the fork's
+  `tox` and `pre-commit` run on a runner holding the CI mesh key.
+  See "Pull requests from forks" in `docs/testing.md`.
 
 ## When Making Changes
 

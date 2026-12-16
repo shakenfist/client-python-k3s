@@ -154,3 +154,15 @@ collection/.ansible/
 # tools/build-collection.py's output, built by the build-collection job in
 # release.yml and by a local run of the script.
 dist-collection/
+
+# Local-only state for an external PR review (MERGE-TEMPLATE.md
+# step 0). Never committed: it is a working notebook, and it holds
+# judgements about a contributor that are ours and not theirs.
+REVIEW-STATE.md
+
+# Draft of the comment to post on the pull request. Local-only,
+# like REVIEW-STATE.md: it is written in this worktree because that
+# is where the review state lives, and this worktree is checked out
+# on the contributor branch, so nothing of ours belongs in a commit
+# here.
+PR-COMMENT-DRAFT.md

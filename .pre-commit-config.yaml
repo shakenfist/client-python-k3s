@@ -8,6 +8,17 @@ repos:
     hooks:
       - id: skillsaw
 
+  # Credentials in the history. supply-chain.yml installs the Debian
+  # package and scans the whole of develop; this hook scans what is
+  # staged, so a key is caught before it is committed rather than after
+  # it is pushed. The rev is also what tools/wave0-scan.sh runs when it
+  # scans an external contributor's commits, which is why the version
+  # is pinned here rather than left to whatever the host has.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
     hooks:
@@ -48,3 +59,15 @@ repos:
         additional_dependencies: ['ansible-lint==26.11.1']
         files: ^collection/
         pass_filenames: false
+
+  - repo: local
+    hooks:
+      # Trojan Source (CVE-2021-42574). tools/wave0-scan.sh reads this
+      # script's PATTERN to scan an external contributor's commit
+      # messages and patches for the same codepoints, where a scan of
+      # the files cannot reach them.
+      - id: bidi-check
+        name: bidi and zero-width unicode scan
+        entry: ./tools/check-bidi.sh
+        language: script
+        pass_filenames: true

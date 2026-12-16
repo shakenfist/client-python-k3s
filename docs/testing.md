@@ -278,3 +278,77 @@ tests against the pull request's branch, or `@shakenfist-bot please
 re-review` to request another automated review. Both are restricted
 to collaborators with write access, and neither works on a pull
 request from a fork.
+
+## Pull requests from forks
+
+A pull request from a fork runs none of CI until somebody presses
+"Approve and run workflows". That approval is this repository's
+whole fork posture, and it is deliberate: GitHub's
+`fork-pr-contributor-approval` here is `all_external_contributors`,
+the strictest setting it offers, not the default that waits only
+on a first-time contributor. The approval is per run, so a
+contributor whose earlier pull request was approved does not
+inherit that approval for the next push.
+
+What stands behind the approval, though, is nothing: **no job
+here carries a fork guard.** shakenfist/shakenfist takes the
+same approval-based posture and writes it down with its
+reasoning; this repository took it without writing it down,
+which is the gap this section closes. Once approved, the fork's
+pull request runs
+
+* `sanity_checks` on `[self-hosted, vm, debian-13, xs]`, which
+  runs the branch's own `tox -eflake8`, `tox -epy3` and
+  `pre-commit run --all-files` -- so the branch's test code, its
+  `tox.ini` and any hook its `.pre-commit-config.yaml` names,
+  including a `language: system` hook that is simply a shell
+  command;
+* the cluster deployment tier, if the change reaches the merge
+  queue, which runs `tools/ci_deploy_test.sh` from the branch on
+  an `s-cluster` runner;
+* CodeQL's `Autobuild` on a persistent `[self-hosted, static]`
+  runner. Python needs no compilation, but the extractor
+  resolves imports and may install the project's declared
+  dependencies, which would run the branch's build backend
+  there. Treat that as in scope until somebody has read what the
+  extractor actually does.
+
+The `vm` runners hold `/srv/github/id_ci`, the key to every node
+in the CI mesh, and the `~/.shakenfist` credentials the
+conductor writes onto each fresh runner. A step that runs a
+fork's code there can read and send both.
+
+So the risk is accepted rather than absent, and it is worth
+stating as accepted: one mis-click approves a fork's code on a
+pool holding `/srv/github/id_ci` and the conductor's
+`~/.shakenfist` credentials, and the `static` pool is long-lived,
+so the consequence outlives the job. The policy also covers fork
+`pull_request` runs only -- not `pull_request_target`, not
+`workflow_run`, and not the `issue_comment` lanes, which are
+gated separately by `pr-bot-trigger`.
+
+shakenfist/ryll adds a second layer:
+`github.event.pull_request.head.repo.full_name == github.repository`
+in the `if:` of every such job, plus a `tools/check-fork-guards.py`
+that fails when a guard goes missing -- its failure mode is
+otherwise silence, since a job that simply runs turns nothing
+red. Whether the expensive lanes here should gain the same layer
+is fleet work tracked in shakenfist/development, which is
+surveying what each repository's posture is and whether its job
+inventory matches it. The answer is not obviously "guard
+everything": guarding the content scanners would leave a fork's
+pull request with no CI signal at all.
+
+Until then, the control is procedural: `MERGE-TEMPLATE.md` at
+the repository root is the process for an external pull request,
+and its Wave 0 scanners (`tools/wave0-scan.sh`) are what runs
+before approval rather than after it. The rule is that a pull
+request touching only source and tests may be approved once Wave
+0 is clean, and one touching `.github/`, `tools/`, `tox.ini` or
+`.pre-commit-config.yaml` may not be approved until every one of
+those files has been read by eye.
+
+Note also that `@shakenfist-bot please retest` and `please
+re-review` do not work on a fork's pull request at all; those
+lanes are gated by `pr-bot-trigger`'s `same-repo` output, which
+is a separate control from the missing guard above.
