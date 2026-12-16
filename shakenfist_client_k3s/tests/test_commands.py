@@ -574,7 +574,7 @@ class RemoveWorkerCommandTestCase(testtools.TestCase):
         # Turning the library's refusal into an exit code is the Click
         # layer's job, as it is for WorkerNotFoundError above.
         self.client.pods = (
-            'pod\tarc-runners\tk3s-static-hunkydory-runner-lxj65\tRunning\t\n')
+            'pod\tarc-runners\tk3s-static-hunkydory-runner-lxj65\tRunning\t\t\n')
 
         result = self._invoke(['remove-worker', 'banana',
                                '--worker', 'inst-w2', '--only-if-empty'])
@@ -589,7 +589,7 @@ class RemoveWorkerCommandTestCase(testtools.TestCase):
         # The default has to stay what it was for every caller which does
         # not ask, so nothing is cordoned and no pods are listed.
         self.client.pods = (
-            'pod\tarc-runners\tk3s-static-hunkydory-runner-lxj65\tRunning\t\n')
+            'pod\tarc-runners\tk3s-static-hunkydory-runner-lxj65\tRunning\t\t\n')
 
         result = self._invoke(['remove-worker', 'banana',
                                '--worker', 'inst-w2'])

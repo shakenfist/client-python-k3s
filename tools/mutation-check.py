@@ -1586,9 +1586,19 @@ MUTATIONS = [
         PKG + '/cluster.py',
         """    return [pod for pod in pods
             if not pod['daemonset']
+            and not pod['mirror']
             and pod['phase'] not in KUBERNETES_FINISHED_POD_PHASES]""",
         '    return list(pods)',
         PKG + '.tests.test_cluster.PodsInTheWayTestCase',
+        'stestr',
+    ),
+    (
+        'a mirror pod is not in the way',
+        PKG + '/cluster.py',
+        "            and not pod['mirror']\n",
+        '            and True\n',
+        PKG + '.tests.test_cluster.PodsInTheWayTestCase'
+        '.test_a_mirror_pod_is_not_in_the_way',
         'stestr',
     ),
     (
