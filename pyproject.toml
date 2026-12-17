@@ -68,6 +68,7 @@ dependencies = [
 [project.urls]
 "Homepage" = "https://shakenfist.com"
 "Bug Tracker" = "https://github.com/shakenfist/client-python-k3s/issues"
+"Commercial support" = "https://mach33labs.com/work-with-us/"
 
 [project.entry-points."shakenfist_client.plugin"]
 k3s = "shakenfist_client_k3s:load"
