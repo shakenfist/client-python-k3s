@@ -7,6 +7,10 @@
     "exposure": "UNREACHABLE",
     "reason": "Carries the fork guard (head.repo.full_name == github.repository), so a fork's pull request skips it rather than running Autobuild, which would resolve the branch's imports and dependencies on the shared static pool."
   },
+  "mermaid-lint.yml:mermaid-lint": {
+    "exposure": "UNREACHABLE",
+    "reason": "Carries the fork guard (head.repo.full_name == github.repository), so a fork's pull request skips it. The checker itself comes from shakenfist/actions at @main rather than from the branch, but its bash runs on the runner host, and a fork can edit this workflow, so the guard is what keeps the lane out of a fork's reach."
+  },
   "functional-tests.yml:check_paths": {
     "exposure": "READS_PR_CODE",
     "reason": "Checks the head out, but reads only the changed-file list dorny/paths-filter fetches from the API; no step runs anything from the checkout."
