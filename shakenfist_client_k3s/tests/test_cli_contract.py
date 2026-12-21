@@ -7,11 +7,11 @@ import testtools
 import shakenfist_client_k3s
 
 
-# The current CLI output is the contract this phase's refactor is checked
-# against, so the golden fixtures below were generated from the pre-refactor
-# tree rather than hand-typed. See the generation note in the class
-# docstring for how to regenerate them if a later phase intentionally
-# changes user-visible text (it should not, in this phase).
+# The CLI output is a contract, so the golden fixtures below were generated
+# from the tree as it stood when the orchestration moved out of the Click
+# layer, rather than hand-typed. See the generation note in the class
+# docstring for how to regenerate them when a change intentionally adds a
+# command or an option.
 FIXTURE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cli_contract')
 
 # Pinned so the wrapped help text is identical regardless of the terminal
@@ -42,12 +42,11 @@ class CliContractTestCase(testtools.TestCase):
     These fixtures were generated from the pre-refactor tree with a
     throwaway script invoking CliRunner against each --help target and
     writing the output to shakenfist_client_k3s/tests/cli_contract/*.txt,
-    which was then deleted. They must not be hand-edited: if a later
-    change in this phase alters this output, that is a bug, not a fixture
-    update, per the phase plan's decision 7.
+    which was then deleted. They must not be hand-edited: a change which
+    alters this output is a bug, not a fixture update.
 
-    A phase which deliberately adds a command, or an option to an existing
-    command, is one exception, and it grows the fixtures the same way:
+    A change which deliberately adds a command, or an option to an existing
+    command, is the one exception, and it grows the fixtures the same way:
     for a new command SUBCOMMANDS gains the name, and the new fixture and
     the regenerated group.txt are produced by invoking --help rather than
     typed; for a new option the command's fixture is regenerated the same

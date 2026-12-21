@@ -655,10 +655,10 @@ def _listed_without_state(cluster):
 
 def _present(module, cluster, reporter, mutation):
     """Ensure the cluster exists, and report whether that took a change."""
-    # get_metadata() rather than health() for the existence decision: this
-    # is a single namespace metadata read, which is the cheap check decision
-    # 6 of the phase 5 plan promised, and it caches its answer -- including
-    # a miss -- so the health() calls below cost no second read.
+    # get_metadata() rather than health() for the existence decision: it is
+    # a single namespace metadata read rather than the per-node walk health()
+    # makes, and it caches its answer -- including a miss -- so the health()
+    # calls below cost no second read.
     #
     # A name which is listed but has no metadata is checked first, and in
     # check mode too: create() would refuse it before writing anything, but
@@ -683,10 +683,12 @@ def _present(module, cluster, reporter, mutation):
         # initial_workers becomes the count create() needs, on the one path
         # which creates a cluster. Do not grow a branch which compares it
         # against a cluster that already exists -- see the DOCUMENTATION
-        # for initial_workers for what that would race with. The key it goes under, named after create()'s
-        # worker count argument, is deliberately that name's only
-        # occurrence under collection/ -- so this comment does not spell it
-        # -- which the phase 5 plan's done criteria check for this reason.
+        # for initial_workers for what that would race with. The key it goes
+        # under, named after create()'s worker count argument, is deliberately
+        # that name's only occurrence under collection/ -- so this comment
+        # does not spell it -- because `git grep -c` for it is what would show
+        # a module parameter of that name appearing, which is the thing this
+        # module must not grow.
         shape = {
             'control_plane_count': module.params['control_plane_count'],
             'worker_count': module.params['initial_workers'],

@@ -671,9 +671,9 @@ class WaitLoopTestCase(testtools.TestCase):
     def test_reap_execute_error_renders_the_results_it_captured(self):
         # The other errored-operation tests all have empty results, which
         # takes the "no results were recorded" branch. An operation which
-        # errored after producing output is the case decision 6 of the phase
-        # plan cares about: every field the old print() calls interpolated
-        # has to survive as a structured attribute and be rendered.
+        # errored after producing output is the case that matters: every
+        # field the old print() calls interpolated has to survive as a
+        # structured attribute and be rendered.
         client = mock.MagicMock()
         client.get_instance.return_value = {'name': 'node-001'}
         results = {'0': {'return-code': 137, 'stdout': 'starting',

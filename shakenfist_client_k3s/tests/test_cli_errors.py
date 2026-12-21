@@ -6,8 +6,8 @@ exception, carrying the right structured fields, and prints nothing on the
 way -- that is what makes the library usable from an Ansible module, which
 owns stdout for its own JSON result. The second is that the command line
 behaves exactly as it did before, with one deliberate change: the same
-text and exit code 1, now on stderr rather than stdout (see decision 9 of
-the phase 3 plan and GroupCatchClusterExceptions's docstring). The tests
+text and exit code 1, now on stderr rather than stdout (see
+GroupCatchClusterExceptions's docstring for why). The tests
 below assert the first by invoking the subcommand object directly (which
 bypasses the group, so the exception escapes to the test) and the second
 by invoking through the group, where the handler catches it.
@@ -280,8 +280,8 @@ class GroupHandlerTestCase(ClientTestCase):
 
     Every one of these printed its message and called sys.exit(1) before
     this package's exceptions existed, and the text and exit code are still
-    the contract -- except the stream, which decision 9 of the phase 3 plan
-    deliberately moves from stdout to stderr. The text asserted here is the
+    the contract -- except the stream, which moved from stdout to stderr
+    deliberately. The text asserted here is the
     whole of result.stderr, so an extra blank line, or a message which
     leaks onto stdout instead, fails the test; result.stdout is asserted
     empty for the same reason.

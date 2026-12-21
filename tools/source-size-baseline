@@ -10,8 +10,8 @@
 # pull request description why the file should grow rather than split.
 # Comments here are not preserved when the tool rewrites this file.
 
-6254 shakenfist_client_k3s/cluster.py
-1643 shakenfist_client_k3s/exceptions.py
+6250 shakenfist_client_k3s/cluster.py
+1639 shakenfist_client_k3s/exceptions.py
 10751 shakenfist_client_k3s/tests/test_cluster.py
 1942 shakenfist_client_k3s/tests/test_library_api.py
 1828 tools/mutation-check.py

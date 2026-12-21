@@ -269,7 +269,7 @@ jobs:
       # the release failed here and the other two indexes could never be
       # caught up. v0.4.0 wedged exactly that way (issue #168): PyPI had
       # it, Galaxy did not, and re-pushing the tag could not fix it
-      # because this step 400ed before publish-collection was reachable.
+      # because this step hit that 400 before publish-collection ran.
       #
       # What it does not hide: this is only reached when the version on
       # PyPI is already the one being published. Burning a version and

@@ -2,10 +2,8 @@
 
 This replaces the click context the orchestration primitives used to be
 handed. Anything which reads or writes cluster metadata, or drives this
-cluster's nodes, is a method here (see decision 2 in
-``docs/plans/PLAN-library-api-and-collection-phase-01-library-api.md``), so
-that a library caller does not have to fabricate a click context to reach
-it. What remains in ``primitives`` is namespace scoped or stateless: the
+cluster's nodes, is a method here, so that a library caller does not have
+to fabricate a click context to reach it. What remains in ``primitives`` is namespace scoped or stateless: the
 two release lookups, whose caches live in namespace metadata rather than
 in any cluster's, and the pure helpers.
 
@@ -1767,12 +1765,13 @@ def read_manifests(paths):
 
     Returns a list of (basename, content) pairs in the order the paths were
     given. The destination filename on the node is the source basename, and
-    nothing is templated, reordered or otherwise interpreted (decision 8 of
-    the phase 3 plan), so all this does is read the files and refuse the
-    ones which cannot be staged.
+    nothing is templated, reordered or otherwise interpreted -- k3s applies
+    that directory itself, and a payload needing more than that belongs in a
+    chart the caller installs afterwards -- so all this does is read the
+    files and refuse the ones which cannot be staged.
 
-    Every path is checked before any of them is used, which is the pattern
-    step 3b established for remove_worker(): create() calls this before it
+    Every path is checked before any of them is used, as remove_worker()
+    checks its own: create() calls this before it
     allocates a network or boots an instance, so an unusable manifest costs
     the caller an error instead of a half built cluster to tear down. It is
     also why the existence check lives here and not only in the click
@@ -2263,8 +2262,7 @@ def check_k3s_release(release, channel):
     A release this cannot parse raises
     exceptions.UnsupportedReleaseError.unparseable rather than being let
     through, because a version which cannot be read is not one the plugin
-    can promise drop-in configuration on (decision 6 of
-    docs/plans/PLAN-node-customisation-phase-02-k3s-config.md).
+    can promise drop-in configuration on.
     """
     match = None
     if isinstance(release, str):
@@ -4166,9 +4164,10 @@ class Cluster:
         calling machine rather than on the cluster, and a library whose
         default is to rewrite the caller's ~/.kube/config is surprising.
         ``k3s create`` passes True unless --no-kubeconfig was given, so the
-        command line is unchanged. Decision 6 of the phase 3 plan records
-        why the asymmetry is worth it, and why nothing breaks: this package
-        has never been released, so the CLI is the only caller there is.
+        command line is unchanged. The asymmetry costs nothing to take now
+        and could not be taken later: this package had no released library
+        callers when the default was chosen, so the CLI was the only caller
+        there was.
 
         The cluster's kubeconfig is fetched and recorded in the metadata
         either way. write_kubeconfig only governs the local file:
@@ -4210,8 +4209,8 @@ class Cluster:
         k3s is installed there, so that k3s applies them when the server
         first starts. Nothing about them is templated, and their order is
         k3s's business rather than this method's; a payload which needs
-        either belongs in a chart the caller installs afterwards (decision
-        8 of the phase 3 plan). Staging them is not a phase of its own --
+        either belongs in a chart the caller installs afterwards. Staging
+        them is not a phase of its own --
         the writes are extra commands inside the phase which installs k3s
         on that node, so total_phases below does not move with this
         argument.
@@ -4499,8 +4498,8 @@ class Cluster:
             # verb drives Longhorn after create(); health() growing a
             # storage check is the obvious first reader. That is the
             # position md['state'] was in for this package's whole history
-            # until phase 3 found it (survey finding 2), so it is said out
-            # loud here rather than left for somebody to rediscover.
+            # until somebody read for a reader and found none, so it is
+            # said out loud here rather than left to be rediscovered.
             'metallb_installed': install_metallb,
             'longhorn_installed': install_longhorn,
 
@@ -4672,7 +4671,7 @@ class Cluster:
         # local side effect. The fetch above is unconditional -- the cluster
         # credentials are in the metadata either way -- and only the write to
         # ~/.kube/config and the kubectl merge into an existing one are gated
-        # here. See create()'s docstring, and decision 6 of the phase 3 plan.
+        # here. See create()'s docstring.
         if write_kubeconfig:
             p.phase('Updating local kubeconfig')
             # ~/.kube/config, and ~/.kube; see _local_kubeconfig_path(). The
@@ -4863,10 +4862,9 @@ class Cluster:
         """Report the state of this cluster and of every node in it, and repair nothing.
 
         This is the body of ``sf-client k3s health``, which renders what
-        this returns. Per decision 7 of
-        ``docs/plans/PLAN-library-api-and-collection-phase-03-missing-verbs.md``
-        it returns structured data rather than text, so that phase 5's
-        Ansible module can branch on it without parsing anything, and it
+        this returns. It returns structured data rather than text, so that
+        the collection's Ansible module can branch on it without parsing
+        anything, and it
         performs no repair: a verb which silently fixes things cannot be
         used to decide whether to fix things.
 
@@ -5236,8 +5234,7 @@ class Cluster:
         calling machine's kubectl configuration is not part of the
         cluster, and a library should not edit it unasked. ``k3s
         delete`` passes True unless --no-kubeconfig was given, so the
-        command line is unchanged. Decision 6 of the phase 3 plan has the
-        argument.
+        command line is unchanged.
 
         Leaving it off strands whatever ``create(write_kubeconfig=True)``
         wrote, which is why the two are symmetrical rather than
@@ -5250,9 +5247,9 @@ class Cluster:
         _owns_node_network().
 
         This works on a cluster which never reached ``created``, and that
-        is the only way out of an interrupted create: decision 5 of the
-        phase 3 plan scopes the state machine to detection and teardown, so
-        ``create()`` refuses such a name and points here. Nothing below
+        is the only way out of an interrupted create: the state machine
+        detects and tears down rather than resuming, so ``create()`` refuses
+        such a name and points here. Nothing below
         assumes the cluster was ever finished -- the node lists are empty
         rather than absent, the network teardown is guarded, and the local
         kubectl cleanup is idempotent.
@@ -5743,8 +5740,7 @@ class Cluster:
         destroyed: deleting the instance first leaves a NotReady node object
         in the cluster forever, and the workloads which were running on it
         are only rescheduled once the node controller's eviction timeout
-        expires. See decision 3 in
-        ``docs/plans/PLAN-library-api-and-collection-phase-03-missing-verbs.md``.
+        expires.
 
         The drain needs a cluster to drain the node out of, so a cluster
         which never finished being built is refused rather than allowed to
@@ -5794,8 +5790,8 @@ class Cluster:
         which can clear it.
 
         An empty list is an accepted no-op, so a caller computing the list
-        programmatically -- phase 5's Ansible module, a conductor reconcile
-        loop -- does not have to guard the call. It returns before building
+        programmatically -- the collection's Ansible module, a conductor
+        reconcile loop -- does not have to guard the call. It returns before building
         a Progress, because a Progress with no phases prints a completion
         line for work nobody asked for.
 

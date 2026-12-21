@@ -13,10 +13,10 @@ look at the thing most likely to be wrong. A module's result *is* its
 stdout: Ansible parses file descriptor 1 and nothing else, so a single
 stray print() in any library this imports turns a successful run into a
 module failure in a playbook while every in process assertion about the
-returned dictionary still passes. The phase 5 plan's risk table names
-that as the likeliest way to ship something which passes its tests, and
-phase 3 fixed a real instance of it in this package (kubectl config unset
-writing past the reporter). So the assertion is on bytes which came off a
+returned dictionary still passes. That is the likeliest way to ship
+something which passes its tests, and this package has already had a real
+instance of it -- kubectl config unset writing past the reporter. So the
+assertion is on bytes which came off a
 real fd 1, and test_the_module_emits_one_json_document_on_stdout runs
 every scenario in the file past it.
 
@@ -448,8 +448,9 @@ class CheckModeTestCase(ModuleTestCase):
 class IdempotencyTestCase(ModuleTestCase):
     """Existence is the whole of what this module reconciles.
 
-    Decision 5 of the phase 5 plan: conductor owns worker membership and
-    this module owns "a cluster exists". The never-reconciled rule is the
+    Conductor owns worker membership and this module owns "a cluster
+    exists", which is why there is no worker_count parameter to reconcile
+    against. The never-reconciled rule is the
     one a future contributor is most likely to undo with a one line "and
     if it differs, expand", so the mismatch cases are pinned explicitly
     rather than left to follow from the absence of a reconciling branch.

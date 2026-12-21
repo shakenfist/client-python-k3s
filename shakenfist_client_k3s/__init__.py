@@ -100,9 +100,9 @@ class GroupCatchClusterExceptions(click.Group):
 
     The message goes to stderr, not the stdout it used to reach before
     this class existed. That earlier behaviour was never examined on its
-    own merits: phase 1 introduced this handler to reproduce it exactly,
-    deliberately deferring the fix so that phase's diff stayed about
-    exceptions rather than output streams. An error belongs on stderr on
+    own merits: this handler reproduced it exactly when it was introduced,
+    so that its arrival changed exception handling and nothing about output
+    streams. An error belongs on stderr on
     ordinary Unix principle, and this package now has an extra reason --
     it is a plugin loaded into a larger CLI whose own error handler
     (GroupCatchExceptions in shakenfist_client.main, which logs through
@@ -263,7 +263,7 @@ def k3s_create(ctx, name=None, control_plane_count=None, worker_count=None,
     c = _bind_new_cluster_context(ctx, name, namespace)
     # write_kubeconfig defaults to False in the library and True here: the
     # command line's behaviour is unchanged, and a library caller does not
-    # have its ~/.kube/config edited unasked. Decision 6 of the phase 3 plan.
+    # have its ~/.kube/config edited unasked.
     c.create(control_plane_count, worker_count, metal_address_count,
              network=network, refresh_version_cache=refresh_version_cache,
              release_channel=release_channel, sshkey=sshkey,
@@ -399,8 +399,9 @@ def _render_health(out, report):
     caller: an unhealthy cluster is reported and the command still exits
     zero, because producing the report is what was asked for and it
     succeeded. A library caller which wants to branch on the answer calls
-    Cluster.health() and reads the dict, which is the whole point of
-    decision 7 of the phase 3 plan; a shell caller which wants the same
+    Cluster.health() and reads the dict, which is why the verb returns
+    structured data and this function renders it; a shell caller which
+    wants the same
     thing passes --strict, which changes the exit code and nothing else.
     The default stays as it is because "the cluster is unwell" and "the
     health check could not run" are different answers and an exit code
