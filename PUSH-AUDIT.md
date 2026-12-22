@@ -174,7 +174,10 @@ canonical copy lives in shakenfist/development at
     -- raising the floor is `pyproject.toml` and `AGENTS.md`.
     At 3.7 that rules out the walrus operator and `match`, so
     the block's preference for the walrus does not apply here
-    until the floor moves.
+    until the floor moves. The floor binds the importable package and
+    `collection/`; developer scripts under `tools/` that run only on
+    CI's interpreter, such as `source-size-ratchet.py`, are exempt, and
+    fleet template copies there must stay byte-identical.
 
  * Does the code follow the project conventions in `AGENTS.md`?
    Check in particular:

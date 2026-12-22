@@ -1,0 +1,38 @@
+{
+  "codeql-analysis.yml:check_paths": {
+    "exposure": "NO_CHECKOUT",
+    "reason": "Has no checkout step: dorny/paths-filter reads the changed-file list from the pull request API, so the branch's content never reaches the static runner."
+  },
+  "codeql-analysis.yml:analyze": {
+    "exposure": "UNREACHABLE",
+    "reason": "Carries the fork guard (head.repo.full_name == github.repository), so a fork's pull request skips it rather than running Autobuild, which would resolve the branch's imports and dependencies on the shared static pool."
+  },
+  "mermaid-lint.yml:mermaid-lint": {
+    "exposure": "UNREACHABLE",
+    "reason": "Carries the fork guard (head.repo.full_name == github.repository), so a fork's pull request skips it. The checker itself comes from shakenfist/actions at @main rather than from the branch, but its bash runs on the runner host, and a fork can edit this workflow, so the guard is what keeps the lane out of a fork's reach."
+  },
+  "functional-tests.yml:check_paths": {
+    "exposure": "READS_PR_CODE",
+    "reason": "Checks the head out, but reads only the changed-file list dorny/paths-filter fetches from the API; no step runs anything from the checkout."
+  },
+  "functional-tests.yml:sanity_checks": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs the branch's own tox -eflake8, tox -epy3 and pre-commit run --all-files, so the branch's test code, its tox.ini and any hook its .pre-commit-config.yaml names execute on a vm runner holding /srv/github/id_ci."
+  },
+  "functional-tests.yml:automated_reviewer": {
+    "exposure": "ELSEWHERE",
+    "reason": "Calls shakenfist/actions' reusable pr-auto-review.yml, which runs that repository's code rather than the branch's; it declines forks from inside, so it reports as skipped. Entered although it is not self-hosted, because feeding a fork's diff to a reviewer holding pull-requests: write is an exposure a maintainer approving the run should see."
+  },
+  "functional-tests.yml:can_enqueue": {
+    "exposure": "NO_CHECKOUT",
+    "reason": "Has no checkout step: a jq expression over the needs context decides whether the required lanes passed."
+  },
+  "supply-chain.yml:gitleaks": {
+    "exposure": "READS_PR_CODE",
+    "reason": "Checks the head out with full history and scans it with a gitleaks installed from Debian's archive, not from the branch; gitleaks detect reads the tree and the history as data and executes none of it."
+  },
+  "supply-chain.yml:agent-context": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs pre-commit run skillsaw --all-files, which resolves the hook through the branch's own .pre-commit-config.yaml, so a repo: local, language: system entry named skillsaw runs an arbitrary command from the branch."
+  }
+}

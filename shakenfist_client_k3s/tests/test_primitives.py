@@ -967,7 +967,7 @@ class StaleCopyTestCase(testtools.TestCase):
 class DebugRoutingTestCase(testtools.TestCase):
     """Debug output goes through the reporter, not a bare print().
 
-    This is the behaviour step 1d buys: a caller with a CollectingReporter
+    A caller with a CollectingReporter
     gets debug lines back through the reporter instead of them landing on
     the process's own stdout, which is what happens when _emit_debug()
     calls print() directly rather than reporter.debug().

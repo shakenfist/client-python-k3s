@@ -106,6 +106,12 @@ The script runs on an ephemeral VM runner, in that runner's own
 per-job Shaken Fist namespace on the under-cloud, so everything the
 test creates dies with the runner. A full run is 20-30 minutes.
 
+The **mermaid lane** (`.github/workflows/mermaid-lint.yml`) runs when
+markdown changes and lints the Mermaid diagrams in it. It is
+deliberately not a required check, so a red Mermaid lint blocks
+nothing. Run it locally with `tools/mermaid-lint.sh`; it needs docker,
+which is why it is not a pre-commit hook.
+
 `can_enqueue` and `can_merge` are the required status checks.
 `can_enqueue` reports on pull requests and `can_merge` on merge queue
 entries; each is skipped for the other event, which GitHub treats as
@@ -291,7 +297,7 @@ contributor whose earlier pull request was approved does not
 inherit that approval for the next push.
 
 What stands behind the approval, though, is nothing: **no job
-here but CodeQL carries a fork guard.** shakenfist/shakenfist takes the
+here but CodeQL `analyze` and `mermaid-lint` carry a fork guard.** shakenfist/shakenfist takes the
 same approval-based posture and writes it down with its
 reasoning; this repository took it without writing it down,
 which is the gap this section closes. Once approved, the fork's
@@ -316,10 +322,24 @@ pull request runs
   queue, which runs `tools/ci_deploy_test.sh` from the branch on
   an `s-cluster` runner.
 
-The CodeQL `analyze` job is the one exception: it carries a fork
-guard, so a fork's pull request never reaches its `[self-hosted,
-static]` runner, where the `Autobuild` extractor would otherwise
-resolve the branch's imports and dependencies.
+The CodeQL `analyze` job and `mermaid-lint` are the exceptions: each
+carries a fork guard. A fork's pull request therefore never reaches
+`analyze`'s `[self-hosted, static]` runner, where the `Autobuild`
+extractor would otherwise resolve the branch's imports and
+dependencies, nor `mermaid-lint`'s `vm` runner, whose bash a fork could
+otherwise steer by editing the workflow.
+
+`.github/fork-exposure.json` records a verdict per job for the jobs a
+pull request can reach, keyed `workflow.yml:job`. Its `exposure`
+values are `NO_CHECKOUT` (nothing of the branch is fetched),
+`READS_PR_CODE` (the branch is checked out but nothing from it runs),
+`RUNS_PR_CODE` (the branch's own code or hooks execute) and
+`UNREACHABLE` (a fork guard skips the job). `automated_reviewer` is
+entered although it is not self-hosted, because it feeds the fork's
+diff to an LLM. `cluster_deploy` and `can_merge` are omitted on
+purpose: they run only on `merge_group` events, after a maintainer has
+enqueued the change. Nothing validates the job names against the
+workflows, so rename or delete the entry with the job.
 
 The `vm` runners hold `/srv/github/id_ci`, the key to every node
 in the CI mesh, and the `~/.shakenfist` credentials the

@@ -1,10 +1,10 @@
 """The orchestration driven as a library, with no Click anywhere.
 
 Every test here calls Cluster methods (and the namespace scoped module
-level functions) directly. That is the whole point of this phase: the
-command bodies moved out of the Click layer, so a caller which is not a
-terminal -- the Ansible module this work exists for -- can drive a cluster
-and keep stdout for its own output.
+level functions) directly. That is the whole point of the library API: the
+command bodies live outside the Click layer, so a caller which is not a
+terminal -- the collection's Ansible module -- can drive a cluster and keep
+stdout for its own output.
 """
 
 import copy
@@ -66,7 +66,7 @@ class LibraryTestCase(testtools.TestCase):
     """Shared setup for driving a Cluster with no terminal attached.
 
     ~/.kube/config is redirected into a temporary directory and kubectl is
-    replaced. Since step 3e a library caller only touches either when it
+    replaced. A library caller only touches either when it
     asks to, with create(write_kubeconfig=True) or
     delete(update_kubeconfig=True), but the redirection stays
     unconditionally: the tests which do ask for it are here, and a test
@@ -149,7 +149,7 @@ class LibraryTestCase(testtools.TestCase):
 
 class ClusterLifecycleTestCase(LibraryTestCase):
     def test_create_through_delete_writes_nothing_to_stdout(self):
-        # The phase's actual deliverable, expressed as a test: a cluster is
+        # The library API's deliverable, expressed as a test: a cluster is
         # built, inspected, expanded, updated and destroyed entirely from
         # Python, and not one byte reaches the process's stdout. A caller
         # which is emitting JSON there cannot afford otherwise.
@@ -163,7 +163,7 @@ class ClusterLifecycleTestCase(LibraryTestCase):
         # they are the paths which shell out to kubectl and this assertion
         # is about what a child process writes as much as about what Python
         # prints. sys.stdout is not the process's file descriptor 1, so
-        # until step 3e delete's kubectl calls escaped this test entirely;
+        # delete's kubectl calls once escaped this test entirely;
         # they now capture their output, which is what lets the assertion
         # cover the whole lifecycle rather than most of it.
         c = self._cluster()
@@ -223,15 +223,15 @@ class ClusterLifecycleTestCase(LibraryTestCase):
         c.create(1, 1, 1)
         self.assertTrue(c.show()['plugin_version'])
 
-    # Writing ~/.kube/config in create and removing it in delete used to
-    # be pinned here as mandatory behaviour. Step 3e made both optional, so
-    # they moved to OptionalKubeconfigTestCase, which asserts each of them
-    # in both directions rather than only the one this class could.
+    # Writing ~/.kube/config in create and removing it in delete are
+    # optional, so they are pinned in OptionalKubeconfigTestCase, which
+    # asserts each of them in both directions rather than only the one this
+    # class could.
 
     def test_delete_does_not_run_the_kubectl_calls_through_a_shell(self):
         # A cluster name is a bare click.STRING on the CLI, and an Ansible
-        # variable or an API request field to the library callers this phase
-        # exists for, and only create() validates it. Built into a shell
+        # variable or an API request field to a library caller, and only
+        # create() validates it. Built into a shell
         # command line, a name like 'foo; touch /tmp/pwned' would execute.
         # The calls must therefore stay a list of arguments with shell unset.
         c = Cluster(self.client, 'foo; touch /tmp/pwned', 'testns',
@@ -308,7 +308,7 @@ class CreatePhaseCountTestCase(LibraryTestCase):
     write_kubeconfig -- and moving it out of the Click layer is exactly
     where it could have been lost.
 
-    The totals below are one lower than they were before step 3e, because
+    The totals below are one lower than the command line's, because
     write_kubeconfig defaults to False: the default library create does not
     update the local kubeconfig, so it does not count that phase either.
     They count one phase for the Ready wait, because every create waits for
@@ -476,8 +476,8 @@ class NodeSizingTestCase(LibraryTestCase):
     and would make a create which forgot to record it look as though it
     had.
 
-    The refusal is the claim worth reading closely rather than trusting
-    (risk 2 of the phase plan): validate_node_sizes() has to run before
+    The refusal is the claim worth reading closely rather than trusting:
+    validate_node_sizes() has to run before
     the name is registered, or a typo becomes a claimed name and a
     metadata document stuck in 'initial'.
     """
@@ -1266,12 +1266,12 @@ class OptionalKubeconfigTestCase(LibraryTestCase):
     """Neither kubeconfig side effect happens unless the caller asks for it.
 
     These are the only two things either verb does to the machine it is
-    running on rather than to the cluster, and step 3e made them the one
-    place where the library's default is not the command line's:
+    running on rather than to the cluster, and they are the one place where
+    the library's default is not the command line's:
     create(write_kubeconfig=False) and delete(update_kubeconfig=False), with
-    the Click commands passing True. Decision 6 of the phase 3 plan argues
-    it; what is pinned here is that "off" means no file and no kubectl, not
-    merely a missing phase header.
+    the Click commands passing True, because a library which rewrites
+    ~/.kube/config unasked is surprising. What is pinned here is that "off"
+    means no file and no kubectl, not merely a missing phase header.
 
     The tests which assert nothing happened are the ones which can pass for
     the wrong reason, so each of them has a partner which turns the flag on
@@ -1732,7 +1732,7 @@ class ManifestStagingTestCase(LibraryTestCase):
     the assertions here are on positions in one ordered log of what the
     client was asked to run, not on the presence of two commands somewhere.
 
-    Nothing is templated (decision 8 of the phase 3 plan), which makes
+    Nothing is templated, which makes
     "written verbatim" a testable property and one worth testing: the
     content goes to the node inside a shell heredoc, and an unquoted
     delimiter would have the node's shell expand the $ and the backticks a

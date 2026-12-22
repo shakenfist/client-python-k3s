@@ -233,8 +233,8 @@ class ClusterIncompleteError(K3sClusterException):
     "cluster exists but is incomplete, wait or tear it down", and that
     distinction has to survive as the exception's type, not just its text.
 
-    Phase 3 decided there is no reconcile verb: an incomplete cluster is
-    torn down and rebuilt rather than resumed (decision 5). A caller which
+    There is no reconcile verb: an incomplete cluster is torn down and
+    rebuilt rather than resumed. A caller which
     wants to know whether the cluster as a whole ever finished, rather than
     whether one field of it is present, reads ``md['state']`` or catches
     ``ClusterInterruptedError``.
@@ -252,15 +252,13 @@ class ClusterInterruptedError(_ReasonedK3sException):
     """Raised when a cluster's own metadata says it never finished being built, or it has none.
 
     ``md['state']`` is written by ``Cluster.create()`` and
-    ``Cluster.delete()`` and, until phase 3, was read nowhere at all (survey
-    finding 2 of
-    ``docs/plans/PLAN-library-api-and-collection-phase-03-missing-verbs.md``).
-    Anything other than ``created`` means a create or a delete stopped part
-    way through, so the cluster's nodes, tokens and kubeconfig are in an
-    unknown combination of present and absent.
+    ``Cluster.delete()`` and was written for this package's whole history
+    before anything read it. Anything other than ``created`` means a create or
+    a delete stopped part way through, so the cluster's nodes, tokens and
+    kubeconfig are in an unknown combination of present and absent.
 
-    Per decision 5 of that plan the answer is always teardown rather than
-    resume, so every message here names ``sf-client k3s delete <name>``.
+    The answer is always teardown rather than resume, so every message
+    here names ``sf-client k3s delete <name>``.
     There are two distinct messages, hence the classmethod constructors
     rather than ``WorkerNotFoundError``'s plain one:
 
@@ -289,8 +287,8 @@ class ClusterInterruptedError(_ReasonedK3sException):
     (``get_kubeconfig()`` called against a create which has not reached its
     credentials phase). This one is about the recorded state of the cluster
     as a whole, and carries that state as an attribute so a caller --
-    conductor, or phase 5's Ansible module -- can branch on it rather than
-    on the message text.
+    conductor, or the collection's Ansible module -- can branch on it
+    rather than on the message text.
     """
 
     #: The union of the fields the classmethods below set. See
@@ -636,11 +634,10 @@ class ManifestError(_ReasonedK3sException):
     ``--manifest`` (and the ``manifests`` argument behind it) names local
     files which are written into k3s's auto-apply directory on the first
     control plane node before k3s is installed there, so that k3s applies
-    them itself when the server first starts. Decision 8 of the phase 3
-    plan says nothing about them is templated, so this is not a validation
-    of what a manifest declares. It is a refusal of the seven ways a
-    file cannot be staged at all, each of which would otherwise either corrupt
-    the payload or drop it silently:
+    them itself when the server first starts. Nothing about them is
+    templated, so this is not a validation of what a manifest declares. It is a refusal of
+    the seven ways a file cannot be staged at all, each of which would
+    otherwise either corrupt the payload or drop it silently:
 
     - ``not_a_manifest(path, suffixes)``: the basename does not end in
       ``.yaml``, ``.yml`` or ``.json``. k3s's deploy controller only looks
@@ -872,7 +869,7 @@ class SshKeyError(K3sClusterException):
     and at the same point: the CLI has ``click.Path(exists=True)`` to catch
     a path which is not there, a library caller has nothing, and an
     ``OSError`` or ``UnicodeDecodeError`` out of ``create()`` is outside the
-    hierarchy phase 5's Ansible module catches.
+    hierarchy the collection's Ansible module catches.
 
     A separate class rather than another ``ManifestError`` reason, because
     the two are handed in by different arguments and a caller which wants
@@ -1136,8 +1133,7 @@ class K3sConfigError(_ReasonedK3sException):
     Keys are not checked against k3s's own flag list, deliberately: that
     would be a copy of k3s's flags which goes stale with every release,
     and k3s already logs and ignores a flag it does not recognise for the
-    role (decision 2 of
-    ``docs/plans/PLAN-node-customisation-phase-02-k3s-config.md``).
+    role.
 
     ``role`` is ``'server'`` or ``'agent'``, as k3s spells the two roles,
     and is None for ``unreadable()``, which is about a file before it is

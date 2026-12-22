@@ -111,12 +111,12 @@ echo "check-wheel-build: $(basename "${sdist}") OK (no build artefacts)"
 # The question is always whether the biggest new entries belong in a
 # source distribution, not whether the number is too small.
 #
-# The byte bound was raised from 1850000 when the fix for #72 took the
-# sdist to 108 entries and 1.9MB. That was growth, not a jump: the
-# largest entries were the package, its tests, its docs and tools/, all
-# of which a source release carries.
+# The byte bound was raised from 2200000 to 2400000 for growth, not a
+# jump: tools/ gained about 40KB (the source size ratchet pre-commit
+# runs) and the rest is headroom. The largest entries are the package,
+# its tests, its docs and tools/, all of which a source release carries.
 MAX_SDIST_ENTRIES=130
-MAX_SDIST_BYTES=2200000
+MAX_SDIST_BYTES=2400000
 
 sdist_entries=$(tar tzf "${sdist}" | wc -l)
 sdist_bytes=$(tar tzvf "${sdist}" | awk '{s+=$3} END {print s+0}')

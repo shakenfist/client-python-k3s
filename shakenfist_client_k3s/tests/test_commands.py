@@ -114,9 +114,9 @@ class NamespaceDefaultingTestCase(testtools.TestCase):
 class CreateNamespaceNoticeTestCase(testtools.TestCase):
     """create's 'Created namespace %s' notice now goes through a reporter.
 
-    Step 1d moves this off a bare print() and onto the reporter that is
-    also handed to the Cluster, so this pins the printed text exactly:
-    routing it must not have changed a single character.
+    It goes through the reporter that is also handed to the Cluster rather
+    than through a bare print(), so this pins the printed text exactly:
+    routing it must not change a single character.
     """
 
     def setUp(self):
@@ -160,7 +160,7 @@ class ListOutputTestCase(testtools.TestCase):
     metadata, so between them nothing asserts what the command actually
     prints. The body is a loop around print() in the Click layer now that
     primitives.list_clusters() returns the list, and that formatting is
-    user-visible output this phase must not have changed.
+    user-visible output, so it is pinned rather than left to the fixture.
     """
 
     def setUp(self):
@@ -312,9 +312,9 @@ EXISTING_MD = {
 class CommandWiringTestCase(testtools.TestCase):
     """The one-line command bodies forward the right argument.
 
-    expand-workers, expand-addresses and update-os stopped being command
-    bodies in this phase and became argument parsing plus a single Cluster
-    call. Nothing else pins that wiring: the golden --help fixtures assert
+    expand-workers, expand-addresses and update-os are argument parsing
+    plus a single Cluster call, the orchestration having moved out of the
+    Click layer. Nothing else pins that wiring: the golden --help fixtures assert
     the interface, not the forwarding, and would still pass if
     expand-addresses called expand_addresses(worker_count) or if a count
     were dropped on the floor. So each of these drives the real method
@@ -606,8 +606,9 @@ class HealthCommandTestCase(testtools.TestCase):
     """health renders the report, and renders an unhealthy cluster without failing.
 
     The library method is covered in test_cluster.py; what is here is the
-    rendering, which is the half of decision 7 the library tests cannot
-    see. Three things can go wrong in it and nothing else pins them: the
+    rendering, which is the half the library tests cannot see: the method
+    returns structured data, and this is what turns it into text. Three things
+    can go wrong in it and nothing else pins them: the
     report could be rendered with a bare print() rather than through the
     reporter, an unhealthy cluster could be turned into a non-zero exit by
     default (health is a report, not a judgement, and the verb which exits
@@ -943,9 +944,9 @@ class HealthRenderingReporterTestCase(testtools.TestCase):
     a bare print() in the renderer would land in result.output and pass
     every assertion there. This drives the renderer directly with a
     collecting reporter, which is the only arrangement in which the two
-    destinations are distinguishable -- and it is the arrangement phase 5's
-    Ansible module will be in, where stdout carries a JSON result and
-    anything else written there corrupts it.
+    destinations are distinguishable -- and it is the arrangement the
+    collection's Ansible module is in, where stdout carries a JSON result
+    and anything else written there corrupts it.
     """
 
     # A minimal report, in the shape Cluster.health() returns and with one

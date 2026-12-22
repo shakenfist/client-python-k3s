@@ -574,8 +574,8 @@ class CreateEnvironmentTestCase(testtools.TestCase):
 class CreateInstallsWorkersTestCase(CreateEnvironmentTestCase):
     """Creating a cluster installs k3s on every worker it just created.
 
-    create() hands install_workers() md['worker_nodes'], and when this test
-    was written in step 3a that was the right list only by aliasing:
+    create() hands install_workers() md['worker_nodes'], and that was once
+    the right list only by aliasing:
     get_metadata() caches the metadata dictionary and set_metadata() stores
     that same object, so the list create() was holding was the one
     create_and_await_instances() had appended the new workers to. Nothing
@@ -583,7 +583,7 @@ class CreateInstallsWorkersTestCase(CreateEnvironmentTestCase):
     had create() install k3s on no workers at all and still report the
     cluster ready.
 
-    Step 3c closed that: create() now picks the metadata up again after
+    That is closed: create() now picks the metadata up again after
     each method which writes to it, so this assertion no longer rests on
     the cache's identity semantics and holds whether the cache aliases or
     copies. What is pinned here is the outcome rather than the mechanism --
@@ -1381,8 +1381,8 @@ class RemoveWorkerTestCase(testtools.TestCase):
     Deleting the Shaken Fist instance first leaves a NotReady node object
     in the cluster forever and strands the pods which were running on it
     until the node controller's eviction timeout expires, so the order of
-    those two operations is the verb's entire safety argument (decision 3
-    of the phase 3 plan). The other half is that a run which is going to
+    those two operations is the verb's entire safety argument. The other
+    half is that a run which is going to
     fail fails before it has destroyed anything.
     """
 
@@ -1585,8 +1585,9 @@ class InterruptedStateTestCase(testtools.TestCase):
 
     md['state'] has been written since this package's first commit and read
     nowhere until now, so this is the first code which has an opinion about
-    what its values mean. Everything else in this file depends on that
-    opinion being the one written down in the phase 3 plan's decision 5.
+    what its values mean: anything but ``created`` means a create or a
+    delete stopped part way through, and the answer is teardown rather
+    than resume. Everything else in this file depends on that opinion.
     """
 
     def _state_of(self, md):
@@ -1619,8 +1620,8 @@ class CreateOverInterruptedClusterTestCase(testtools.TestCase):
     opposite answers. A finished cluster of that name is someone's working
     cluster and the caller should pick another name. An unfinished one is
     the wreckage of an earlier create, and the caller can delete it and try
-    again -- which, per decision 5 of the phase 3 plan, is the only
-    recovery there is, so the error has to say so.
+    again -- which is the only recovery there is, so the error has to say
+    so.
     """
 
     def setUp(self):
@@ -1903,9 +1904,9 @@ class DeleteInterruptedClusterTestCase(testtools.TestCase):
 
     create() now refuses a name whose metadata says the cluster was never
     finished and points at delete, which makes delete the only exit from
-    that state (decision 5 of the phase 3 plan: detection and teardown, not
-    resume). If delete failed on the same clusters create refuses, the name
-    would be unusable forever.
+    that state: it detects and tears down rather than resuming. If delete
+    failed on the same clusters create refuses, the name would be unusable
+    forever.
 
     Reading the code found that it already does work, and that the three
     things which looked like they would break do not: md['kubeconfig'] is
@@ -2796,9 +2797,9 @@ class InterruptedClusterVerbsTestCase(testtools.TestCase):
 class HealthTestCase(testtools.TestCase):
     """health() reports an unhealthy cluster rather than failing on one.
 
-    That is the whole verb: decision 7 of the phase 3 plan has it return
-    structured data and repair nothing, and phase 5's Ansible module will
-    branch on the dict rather than parse text. So the assertions here are
+    That is the whole verb: it returns structured data and repairs
+    nothing, and the collection's Ansible module branches on the dict
+    rather than parsing text. So the assertions here are
     on the content of the report, and in particular on the cases where the
     orchestration's normal behaviour is to raise -- a command which exits
     non-zero, an agent operation in the error state, an instance the
@@ -3294,8 +3295,8 @@ class ReadManifestsTestCase(testtools.TestCase):
         # The library boundary: --manifest is a click.Path(exists=True), so
         # the command line never gets here, but a library caller passes
         # paths nothing has checked. It must get this hierarchy's exception
-        # rather than a bare FileNotFoundError, because the Ansible module
-        # phase 5 builds catches K3sClusterException.
+        # rather than a bare FileNotFoundError, because the collection's
+        # Ansible module catches K3sClusterException.
         path = os.path.join(self.tempdir, 'absent.yaml')
 
         e = self.assertRaises(
@@ -6788,9 +6789,7 @@ class PodsInTheWayTestCase(testtools.TestCase):
 class K3sConfigCommandsTestCase(testtools.TestCase):
     """The k3s configuration files every node is given before its installer runs.
 
-    Decisions 4, 5 and 7 of
-    docs/plans/PLAN-node-customisation-phase-02-k3s-config.md. Each node
-    gets config.yaml with the plugin's own settings, the caller's
+    Each node gets config.yaml with the plugin's own settings, the caller's
     configuration for its role as a drop-in read after it, and on servers
     of a cluster with MetalLB an enforced drop-in read last which appends
     servicelb to disable.
@@ -6799,8 +6798,8 @@ class K3sConfigCommandsTestCase(testtools.TestCase):
     and install_workers() rather than by calling the helper, so that what
     is pinned is what each kind of node is sent, first_server and role
     included. These assert on the commands. Whether k3s merges the files
-    the way the comment above _k3s_config_commands() says is phase 3's
-    live check, not something a unit test can answer.
+    the way the comment above _k3s_config_commands() says is for live
+    validation against a real cluster, not something a unit test can answer.
     """
 
     SERVER_CONFIG = {'disable': ['traefik'],
@@ -10253,8 +10252,9 @@ class SshKeyIsReadThroughTheHierarchyTestCase(testtools.TestCase):
     """The other local path a caller hands create() is refused the same way.
 
     The CLI has click.Path(exists=True) on --sshkey; a library caller has
-    nothing, and phase 5's Ansible module catches K3sClusterException. An
-    OSError out of create() is therefore a traceback in somebody's playbook
+    nothing, and the collection's Ansible module catches
+    K3sClusterException. An OSError out of create() is therefore a traceback
+    in somebody's playbook
     rather than an error message, which is the same defect ManifestError's
     unreadable() exists to prevent for manifests.
     """

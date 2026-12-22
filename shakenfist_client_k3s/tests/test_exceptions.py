@@ -671,8 +671,9 @@ class TotalAttributesTestCase(testtools.TestCase):
     the classmethod which built it happened to pass: e.status_code existed
     on an http_status() instance and raised AttributeError on an
     unknown_channel() one. docs/library-api.md advertises these attributes
-    as the failure's details and phase 5's fail_json() will read them
-    without knowing which constructor ran, so getattr has to be total.
+    as the failure's details and the Ansible module's fail_json() reads
+    them without knowing which constructor ran, so getattr has to be
+    total.
     """
 
     def test_every_reasoned_exception_initialises_all_of_its_fields(self):
