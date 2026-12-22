@@ -3,9 +3,9 @@
 This replaces the click context the orchestration primitives used to be
 handed. Anything which reads or writes cluster metadata, or drives this
 cluster's nodes, is a method here, so that a library caller does not have
-to fabricate a click context to reach it. What remains in ``primitives`` is namespace scoped or stateless: the
-two release lookups, whose caches live in namespace metadata rather than
-in any cluster's, and the pure helpers.
+to fabricate a click context to reach it. What remains in ``primitives`` is
+namespace scoped or stateless: the two release lookups, whose caches live
+in namespace metadata rather than in any cluster's, and the pure helpers.
 
 Imports between the two modules are deliberately one directional: this
 module imports ``primitives``, and ``primitives`` must never import this
@@ -4498,8 +4498,8 @@ class Cluster:
             # verb drives Longhorn after create(); health() growing a
             # storage check is the obvious first reader. That is the
             # position md['state'] was in for this package's whole history
-            # until somebody read for a reader and found none, so it is
-            # said out loud here rather than left to be rediscovered.
+            # until a reader was looked for and none existed, so it is said
+            # out loud here rather than left to be rediscovered.
             'metallb_installed': install_metallb,
             'longhorn_installed': install_longhorn,
 

@@ -126,8 +126,9 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, vm, debian-13-docker, s]
     # A composite-action step cannot carry timeout-minutes, so the
-    # timeout is the caller's, as docs/audits/workflow-standards.md
-    # requires of every job.
+    # timeout is the caller's, as
+    # shakenfist/development docs/audits/workflow-standards.md requires
+    # of every job.
     timeout-minutes: 15
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}

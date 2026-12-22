@@ -102,13 +102,13 @@ class GroupCatchClusterExceptions(click.Group):
     this class existed. That earlier behaviour was never examined on its
     own merits: this handler reproduced it exactly when it was introduced,
     so that its arrival changed exception handling and nothing about output
-    streams. An error belongs on stderr on
-    ordinary Unix principle, and this package now has an extra reason --
-    it is a plugin loaded into a larger CLI whose own error handler
-    (GroupCatchExceptions in shakenfist_client.main, which logs through
-    LOG.error() and so also lands on stderr) already does the same, so
-    this handler matching it makes `sf-client`'s failures consistent
-    regardless of which layer caught them.
+    streams. An error belongs on stderr on ordinary Unix
+    principle, and this package now has an extra reason -- it is a plugin
+    loaded into a larger CLI whose own error handler (GroupCatchExceptions
+    in shakenfist_client.main, which logs through LOG.error() and so also
+    lands on stderr) already does the same, so this handler matching it
+    makes `sf-client`'s failures consistent regardless of which layer
+    caught them.
 
     Nothing from shakenfist_client.apiclient is caught here. The parent
     CLI's GroupCatchExceptions already maps every API exception to its own

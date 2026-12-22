@@ -23,6 +23,9 @@ project conventions. Remember that orchestration behaviour can
 only be fully validated against a live Shaken Fist cluster; unit
 tests mock the API surface.
 
+<!-- Shared blocks are refreshed here and in plans still in flight; landed
+plans keep the version they were written against. -->
+
 <!-- shared-block: plan-file-conventions v3 -->
 Plan file conventions (shared block; do not edit -- the canonical
 copy lives in shakenfist/development at

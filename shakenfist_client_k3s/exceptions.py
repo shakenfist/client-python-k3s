@@ -253,9 +253,9 @@ class ClusterInterruptedError(_ReasonedK3sException):
 
     ``md['state']`` is written by ``Cluster.create()`` and
     ``Cluster.delete()`` and was written for this package's whole history
-    before anything read it. Anything other than ``created`` means a create or a delete stopped part
-    way through, so the cluster's nodes, tokens and kubeconfig are in an
-    unknown combination of present and absent.
+    before anything read it. Anything other than ``created`` means a create or
+    a delete stopped part way through, so the cluster's nodes, tokens and
+    kubeconfig are in an unknown combination of present and absent.
 
     The answer is always teardown rather than resume, so every message
     here names ``sf-client k3s delete <name>``.
@@ -635,9 +635,9 @@ class ManifestError(_ReasonedK3sException):
     files which are written into k3s's auto-apply directory on the first
     control plane node before k3s is installed there, so that k3s applies
     them itself when the server first starts. Nothing about them is
-    templated, so this is not a validation of what a manifest declares. It is a refusal of the seven ways a
-    file cannot be staged at all, each of which would otherwise either corrupt
-    the payload or drop it silently:
+    templated, so this is not a validation of what a manifest declares. It is a refusal of
+    the seven ways a file cannot be staged at all, each of which would
+    otherwise either corrupt the payload or drop it silently:
 
     - ``not_a_manifest(path, suffixes)``: the basename does not end in
       ``.yaml``, ``.yml`` or ``.json``. k3s's deploy controller only looks
