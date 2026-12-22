@@ -607,7 +607,8 @@ class HealthCommandTestCase(testtools.TestCase):
 
     The library method is covered in test_cluster.py; what is here is the
     rendering, which is the half the library tests cannot see: the method
-    returns structured data, and this is what turns it into text. Three things can go wrong in it and nothing else pins them: the
+    returns structured data, and this is what turns it into text. Three things
+    can go wrong in it and nothing else pins them: the
     report could be rendered with a bare print() rather than through the
     reporter, an unhealthy cluster could be turned into a non-zero exit by
     default (health is a report, not a judgement, and the verb which exits
