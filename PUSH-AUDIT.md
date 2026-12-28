@@ -78,10 +78,12 @@ copy lives in shakenfist/development at
     `disk_fill_command()` in `tools/ci_health_signals.py` are the standing
     instances, and are accepted here once rather than marked one by one.
     A command sent through the in-guest agent must arrive as one
-    self-contained string, so a script file on the client is not
-    available; the package also deliberately ships no data files (see
-    `include-package-data` in `pyproject.toml`, enforced by
-    `tools/check-dist.sh`). What stands in for the linting the rule says
+    self-contained string, so the client cannot send a script file as
+    such. For the `cluster.py` builders the package also deliberately
+    ships no data files (see `include-package-data` in `pyproject.toml`,
+    enforced by `tools/check-dist.sh`), so the text cannot live in a
+    sibling file either. `disk_fill_command()` is not packaged and could
+    be read from a `.sh` file; at six lines it is accepted as is. What stands in for the linting the rule says
     an embedded program loses is, for the `cluster.py` builders, rule 1
     at the top of that file, enforced by `ShellQuotingTestCase` and
     `HeredocDelimiterTestCase`, and unit tests that execute the built
@@ -90,9 +92,9 @@ copy lives in shakenfist/development at
     `disk_fill_command()` has less: `shlex.quote()` on its one
     interpolated path and a `sh -n` syntax check in
     `test_the_disk_fill_is_one_valid_sh_script`, with no execution. New
-    builders follow the same pattern; sites carry a pointer comment to
-    this note rather than a marker each.
-    shell in a Python string anywhere else is still a finding.
+    builders follow the same pattern and are listed here rather than
+    marked in the code. Shell in a Python string anywhere else is still
+    a finding.
 
     The test suite's fake `kubectl` and `sleep` executables and its
     `sys.executable -c` program are test harness stubs, written out only
@@ -105,8 +107,8 @@ copy lives in shakenfist/development at
     comment body) and `tools/wave0-scan.sh` (a generated config file)
     are data, not programs. Two `python3 -c` programs in
     `tools/check-dist.sh` and `tools/ci_deploy_test.sh` predate the block
-    and are backlog: mark or move them when a change next touches those
-    lines. The sweep was `grep -rnE "python3? -c|sh -c|<<'?EOF" tools
+    and are backlog, tracked in
+    [#212](https://github.com/shakenfist/client-python-k3s/issues/212). The sweep was `grep -rnE "python3? -c|sh -c|<<'?EOF" tools
     shakenfist_client_k3s .github collection`; it finds only that shape,
     so shell inside Python strings is found by reading the builders named
     above.
