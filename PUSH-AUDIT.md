@@ -70,6 +70,26 @@ copy lives in shakenfist/development at
   a marker whose reason is only brevity or convenience, is a finding.
 <!-- shared-block-end -->
 
+!!! note "In this project"
+
+    The shell command builders in `cluster.py` (`nodes_ready_command()`,
+    `write_file_command()`, `node_signals_command()` and their helpers)
+    are the standing instance, and are accepted here once rather than
+    marked one by one. A command sent through the in-guest agent must
+    arrive as one self-contained string, and the package ships no data
+    files (`include-package-data = false`), so a separate script file is
+    not available. What stands in for the linting the rule says an
+    embedded program loses is rule 1 in `AGENTS.md`, enforced by
+    `ShellQuotingTestCase` and `HeredocDelimiterTestCase`. New builders
+    follow the same pattern; shell in a Python string anywhere else is
+    still a finding.
+
+    The `python3 -c 'import shakenfist_client_k3s'` smoke check in the
+    workflow is a single expression in a `run:` step and is not a
+    finding. Two `python3 -c` programs in `tools/check-dist.sh` and
+    `tools/ci_deploy_test.sh` predate the block and are backlog:
+    mark or move them when a change next touches those lines.
+
 <!-- shared-block: comment-proportion v2 -->
 Comment proportion (shared block; do not edit -- the canonical
 copy lives in shakenfist/development at
