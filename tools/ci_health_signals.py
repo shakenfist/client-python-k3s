@@ -625,6 +625,7 @@ def poll(read, predicate, bound, describe, role='worker', interval=POLL_INTERVAL
     return report, elapsed
 
 
+# audit-ok: embedded-languages -- commands reach the guest through the agent as a single string; see PUSH-AUDIT.md
 def disk_fill_command(free_percent=DISK_FREE_PERCENT, path=DISK_FILL_PATH):
     """Return the command which fills the root filesystem until free_percent of it is free.
 

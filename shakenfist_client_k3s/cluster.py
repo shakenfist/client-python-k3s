@@ -571,6 +571,7 @@ def _is_address(value):
     return True
 
 
+# audit-ok: embedded-languages -- commands reach the guest through the agent as a single string; see PUSH-AUDIT.md
 def heredoc(remote_path, body, delimiter='EOF'):
     """Build the command which writes body to remote_path on a cluster node.
 

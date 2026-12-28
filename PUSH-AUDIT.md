@@ -82,11 +82,16 @@ copy lives in shakenfist/development at
     available; the package also deliberately ships no data files (see
     `include-package-data` in `pyproject.toml`, enforced by
     `tools/check-dist.sh`). What stands in for the linting the rule says
-    an embedded program loses is rule 1 at the top of `cluster.py`,
-    enforced by `ShellQuotingTestCase` and `HeredocDelimiterTestCase`,
-    and the unit tests execute the built command lines under `/bin/sh`
-    against a stub `kubectl` on `PATH`, so syntax and behaviour are
-    covered as well as quoting. New builders follow the same pattern;
+    an embedded program loses is, for the `cluster.py` builders, rule 1
+    at the top of that file, enforced by `ShellQuotingTestCase` and
+    `HeredocDelimiterTestCase`, and unit tests that execute the built
+    command lines under `/bin/sh` against a stub `kubectl` on `PATH`, so
+    syntax and behaviour are covered as well as quoting.
+    `disk_fill_command()` has less: `shlex.quote()` on its one
+    interpolated path and a `sh -n` syntax check in
+    `test_the_disk_fill_is_one_valid_sh_script`, with no execution. New
+    builders follow the same pattern; sites carry a pointer comment to
+    this note rather than a marker each.
     shell in a Python string anywhere else is still a finding.
 
     The test suite's fake `kubectl` and `sleep` executables and its
@@ -96,11 +101,15 @@ copy lives in shakenfist/development at
 
     The `python3 -c 'import shakenfist_client_k3s'` smoke check in the
     workflow is a single expression in a `run:` step and is not a
-    finding. Two `python3 -c` programs in `tools/check-dist.sh` and
-    `tools/ci_deploy_test.sh` predate the block and are backlog:
-    mark or move them when a change next touches those lines. The sweep
-    was `grep -rnE "python3? -c|sh -c|<<'?EOF" tools tests
-    shakenfist_client_k3s .github`.
+    finding. The heredocs in `.github/workflows/pr-re-review.yml` (a
+    comment body) and `tools/wave0-scan.sh` (a generated config file)
+    are data, not programs. Two `python3 -c` programs in
+    `tools/check-dist.sh` and `tools/ci_deploy_test.sh` predate the block
+    and are backlog: mark or move them when a change next touches those
+    lines. The sweep was `grep -rnE "python3? -c|sh -c|<<'?EOF" tools
+    shakenfist_client_k3s .github collection`; it finds only that shape,
+    so shell inside Python strings is found by reading the builders named
+    above.
 
 <!-- shared-block: comment-proportion v2 -->
 Comment proportion (shared block; do not edit -- the canonical
