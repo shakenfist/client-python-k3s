@@ -199,7 +199,7 @@ bash <(git show origin/develop:tools/wave0-scan.sh) pr<NN>-review
 | Unicode safety | `develop`'s `tools/check-bidi.sh` over the changed files | Trojan Source (CVE-2021-42574), homoglyph names |
 | Unicode in metadata | `grep` over every commit's message and patch, merges included | the same codepoints in commit messages, removed lines, lines added then removed again, and merge resolutions |
 | Prompt-injection shapes | `grep` over the same history | "ignore previous instructions", "you are now", "new instructions:" |
-| Credential leaks | `gitleaks git` over `origin/develop...<branch>`, merges diffed against their first parent, inline `gitleaks:allow` ignored, at the rev `develop` pins | API keys, tokens, node tokens, kubeconfigs, private keys |
+| Credential leaks | `gitleaks git` over `origin/develop..<branch>` (two dots: a log range, where three would also scan work already merged), merges diffed against their first parent, inline `gitleaks:allow` ignored, at the rev `develop` pins | API keys, tokens, node tokens, kubeconfigs, private keys |
 | Smuggled agent instructions | `skillsaw lint --no-custom-rules`, at the rev and with the configuration `develop` pins | malformed agent context, instructions aimed at an agent reading the repo |
 
 There is no fork-guard check in that list, because there are no
@@ -310,9 +310,16 @@ Every brief in Steps 3 and 4 reviews the range defined by the
 `audit-range-rule` block in `PUSH-AUDIT.md`, and a sub-agent's
 shell inherits nothing, so hand each one the resolved range or a
 patch made from it. For a fork review that is
-`origin/<the PR's base>...pr<NN>-review` as fetched in Step 2;
-the briefs' `origin/develop...HEAD` fallback is only right when
-the PR is based on `develop` and its branch is checked out.
+`origin/<the PR's base>...pr<NN>-review`; the briefs'
+`origin/develop...HEAD` fallback is only right when the PR is
+based on `develop` and its branch is checked out. A PR based on
+anything other than `develop` needs its base fetched in Step 2
+(`git fetch origin <base>`), and `WAVE0_BASE=origin/<base>` set
+for the Wave 0 scan alongside `AUDIT_RANGE`.
+
+Each brief reports the insertions and deletions it read. An empty
+diff, or totals that do not match the range, is escalated rather
+than reported as clean.
 
 ### 1a. Prompt-injection review (assistant pass)
 
@@ -541,7 +548,8 @@ the test would have failed.
 
 **Brief for sub-agent:**
 
-Same brief as `PUSH-AUDIT.md`'s "Documentation" section. For
+Same brief as `PUSH-AUDIT.md`'s "Documentation" section, over
+the range `"${AUDIT_RANGE:-origin/develop...HEAD}"`. For
 external PRs, note specifically whether `ARCHITECTURE.md`,
 `README.md`, `AGENTS.md`, `docs/usage.md`, `docs/library-api.md`
 or the collection's own documentation needs updating --

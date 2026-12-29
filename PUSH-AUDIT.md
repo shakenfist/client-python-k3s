@@ -34,7 +34,8 @@ in shakenfist/development at
 
     The default branch is `develop`, so the range is
     `"${AUDIT_RANGE:-origin/develop...HEAD}"`. `tools/wave0-scan.sh`
-    does the same with `BASE_REF="${WAVE0_BASE:-origin/develop}"`; it
+    uses `BASE_REF="${WAVE0_BASE:-origin/develop}"`, three-dot for its
+    `git diff` checks and two-dot for the gitleaks log range; it
     reads `WAVE0_BASE`, not `AUDIT_RANGE`. The insertions-and-deletions
     report binds push audits and any sub-agent handed a range or a
     patch; `.github/workflows/pr-re-review.yml` reviews the diff the
