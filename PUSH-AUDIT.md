@@ -30,6 +30,16 @@ in shakenfist/development at
   was not audited, not that it passed.
 <!-- shared-block-end -->
 
+!!! note "In this project"
+
+    The default branch is `develop`, so the range is
+    `"${AUDIT_RANGE:-origin/develop...HEAD}"`. `tools/wave0-scan.sh`
+    does the same with `BASE_REF="${WAVE0_BASE:-origin/develop}"`; it
+    reads `WAVE0_BASE`, not `AUDIT_RANGE`. The insertions-and-deletions
+    report binds push audits and the Wave 2 sub-agents handed a range or
+    a patch; `.github/workflows/pr-re-review.yml` reviews the diff the
+    GitHub API returns and is not held to it.
+
 ## Code quality
 
  * Did the changes introduce any significant amount of duplicated
