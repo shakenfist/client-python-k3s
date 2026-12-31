@@ -322,7 +322,7 @@ assert_kubeconfig_entries() {
             cluster) names=$(kubectl --kubeconfig "$3" config get-clusters) || return 1 ;;
         esac
         found=absent
-        if echo "${names}" | grep -qFx "$2"; then
+        if grep -qFx "$2" <<< "${names}"; then
             found=present
         fi
         if [ "${found}" != "$1" ]; then
@@ -675,7 +675,7 @@ if traefik_chart=$(kubectl get helmchart -n kube-system traefik -o name 2>&1); t
     echo "Found ${traefik_chart}"
     exit 1
 fi
-if ! echo "${traefik_chart}" | grep -q 'NotFound'; then
+if ! grep -q 'NotFound' <<< "${traefik_chart}"; then
     echo 'Expected kubectl to report the kube-system/traefik HelmChart NotFound'
     echo "It said: ${traefik_chart}"
     exit 1
@@ -724,7 +724,7 @@ fi
 for node in ${control_plane_nodes}; do
     taints=$(kubectl get "${node}" \
         -o jsonpath='{range .spec.taints[*]}{.key}:{.effect}{"\n"}{end}')
-    if ! echo "${taints}" | grep -qx 'node-role.kubernetes.io/control-plane:NoSchedule'; then
+    if ! grep -qx 'node-role.kubernetes.io/control-plane:NoSchedule' <<< "${taints}"; then
         echo "Expected ${node} to be tainted node-role.kubernetes.io/control-plane:NoSchedule"
         echo "Its taints are: ${taints:-none}"
         exit 1
@@ -838,7 +838,10 @@ fi
 # drains and then deletes it, and a NotReady node left behind is the
 # failure the drain-first ordering exists to prevent.
 wait_for_nodes 3
-if sf-client k3s show "${CLUSTER}" | grep -q "${new_worker}"; then
+# Holds the node token and the admin kubeconfig: matched against, never
+# echoed. See dump_state().
+show_output=$(sf-client k3s show "${CLUSTER}")
+if grep -qF "${new_worker}" <<< "${show_output}"; then
     echo "Worker ${new_worker} is still in the cluster metadata"
     exit 1
 fi
@@ -863,7 +866,8 @@ cluster_fqcn=$(kubeconfig_fqcn "${CLUSTER}")
 assert_kubeconfig_entries present "${cluster_fqcn}" "${main_kubeconfig}"
 assert_kubeconfig_entries present "${cluster_fqcn}" "${KUBECONFIG}"
 sf-client k3s delete "${CLUSTER}"
-if sf-client k3s list | grep -q "^${CLUSTER}$"; then
+clusters=$(sf-client k3s list)
+if grep -q "^${CLUSTER}$" <<< "${clusters}"; then
     echo 'The cluster is still listed after deletion'
     exit 1
 fi
@@ -1073,7 +1077,8 @@ kubectl --kubeconfig "${main_kubeconfig}" config set-context "${minimal_fqcn}" \
 assert_kubeconfig_entries present "${minimal_fqcn}" "${main_kubeconfig}"
 kubeconfig_before=$(sha256sum "${main_kubeconfig}")
 sf-client k3s delete "${MINIMAL_CLUSTER}" --no-kubeconfig
-if sf-client k3s list | grep -q "^${MINIMAL_CLUSTER}$"; then
+clusters=$(sf-client k3s list)
+if grep -q "^${MINIMAL_CLUSTER}$" <<< "${clusters}"; then
     echo 'The minimal cluster is still listed after deletion'
     exit 1
 fi
